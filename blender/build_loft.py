@@ -698,10 +698,11 @@ def build():
     for i, xo in enumerate([-0.5, 0.5]):
         box(f"stringer_{i}", (0.03, stringer_len, 0.24), (sx + xo, sy0 + run_total / 2, MEZ_Z / 2 - 0.06), M["steel"], "ARCH", bevel=0, rot=(ang, 0, 0))
     # career wall: framed logos of the companies, climbing the brick in step with the stair
-    #   (Toni Digital, OVRLAY, WeOwn, DeFinity, Findustrial: bottom to top, like the career treads)
-    logo_sizes = [(0.64, 0.48), (0.52, 0.52), (0.52, 0.52), (0.64, 0.48), (0.64, 0.48)]
+    #   (Toni Digital, OVRLAY, Roarington, WeOwn, DeFinity, Findustrial: bottom to top, like the career
+    #   treads; each frame also steps up with the stair, so neighbours clear each other)
+    logo_sizes = [(0.6, 0.45), (0.48, 0.48), (0.6, 0.45), (0.48, 0.48), (0.6, 0.45), (0.6, 0.45)]
     for k, (lw, lh) in enumerate(logo_sizes):
-        ly = sy0 + 0.75 + k * 0.74
+        ly = sy0 + 0.7 + k * 0.62
         lz = (ly - sy0) / run_total * MEZ_Z + 1.55
         box(f"logo_frame_{k}", (0.035, lw, lh), (W / 2 - 0.02, ly, lz), F["black"] if k % 2 else F["walnut"], "FURN", bevel=0.004)
         plane(f"LOGO_{k}", (lw - 0.06, lh - 0.06), (W / 2 - 0.041, ly, lz), (math.radians(90), 0, math.radians(-90)), mat_color(f"LOGO_mat_{k}", (0.1, 0.1, 0.1), 0.8), "GLOW")
@@ -869,7 +870,7 @@ def build():
         ((0.7, -6.4, 1.65), (0.9, 0.2, 1.45)),    # 0 hero: the loft, Samir by the sofa
         ((0.0, -0.9, 1.8), (1.25, 3.7, 1.0)),     # 1 about: desk monitor right of the panel, jukebox at the edge
         ((-1.2, -0.9, 1.7), (-4.6, 4.0, 1.5)),    # 2 work: shelf wall
-        ((-0.2, -6.6, 3.0), (6.0, -3.4, 2.7)),    # 3 career: stair + logo wall on the left of frame
+        ((-0.2, -6.6, 3.0), (6.0, -4.15, 3.0)),   # 3 career: stair + all six logos left of the panel
         ((3.4, -3.6, 5.1), (-1.6, 1.6, 0.6)),     # 4 toolkit: over the whole loft from up front
         ((2.9, -1.6, 4.5), (1.35, 4.0, 4.55)),    # 5 origin: gallery over the bed
         ((-0.6, -0.8, 2.5), (-9.0, 0.3, 2.5)),    # 6 references: out through the glazing

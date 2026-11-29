@@ -188,8 +188,7 @@ export function Loft({ src, frames, logos, labels }: LoftProps) {
     loftKeys.length = 0;
     // stops reframed since the last bake, in three.js coords (also updated in build_loft.py)
     const REFRAMED: Record<number, [THREE.Vector3Tuple, THREE.Vector3Tuple]> = {
-      1: [[0.0, 1.8, 0.9], [1.25, 1.0, -3.7]],
-      3: [[-0.2, 3.0, 6.6], [6.0, 2.7, 3.4]],
+      3: [[-0.2, 3.0, 6.6], [6.0, 3.0, 4.15]],
     };
     for (let i = 0; ; i++) {
       const c = scene.getObjectByName(`CAM_${i}`);
