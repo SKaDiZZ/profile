@@ -6,7 +6,7 @@ import World from "../components/World";
 import Preloader from "../components/Preloader.astro";
 import TopBar from "../components/TopBar.astro";
 import Hud from "../components/Hud.astro";
-import { person, links, experience, singles, bsides, skills, education, languages, references, origin } from "../data/profile";
+import { person, links, experience, singles, bsides, skills, education, languages, origin } from "../data/profile";
 import cv from "../assets/documents/Samir_Kahvedzic_CV.pdf?url";
 import sarajevo from "../assets/images/sarajevo.png";
 import qhello from "../assets/images/qhello.png";
@@ -62,7 +62,7 @@ const down = "M12 4.5v15 M6.5 14l5.5 5.5 5.5-5.5";
       LOGO_1: "OVRLAY Labs",
       LOGO_2: "Roarington (OVRLAY Labs)",
       LOGO_3: "WeOwn",
-      LOGO_4: "DeFinity (WeOwn)",
+      LOGO_4: "Definity (WeOwn)",
       LOGO_5: "Findustrial",
     }}
   />
@@ -75,7 +75,7 @@ const down = "M12 4.5v15 M6.5 14l5.5 5.5 5.5-5.5";
     <!-- 01 STUDIO -->
     <section class="s s-hero" id="top" data-key="0" aria-labelledby="hero-title">
       <div class="hero-copy">
-        <h1 id="hero-title">{person.name}</h1>
+        <h1 id="hero-title"><span>{person.first}</span> <span>{person.last}</span></h1>
         <p class="hero-role">{person.title} <span class="muted">—</span> {person.focus}</p>
         <p class="hero-pitch muted">{person.pitch}</p>
         <p class="mono muted hero-meta">{person.locationShort} <span class="dot" aria-hidden="true"></span> Now at {person.current.company} <span class="dot" aria-hidden="true"></span> On the web since 2004</p>
@@ -157,7 +157,7 @@ const down = "M12 4.5v15 M6.5 14l5.5 5.5 5.5-5.5";
           <h2 id="career-title">Career</h2>
           <span class="mono muted">{experience.length} roles · 2008 → now</span>
         </div>
-        <p class="mono muted caption"><span class="dot" aria-hidden="true"></span> Seven roles, seven lit steps, and the companies framed up the wall. Hover a role to light its step and logo.</p>
+        <p class="mono muted caption"><span class="dot" aria-hidden="true"></span> Seven roles, seven lit steps, and the companies framed up the wall. Hover or tap a role to light its step and logo.</p>
         <ol class="jobs">
           {experience.map((job, i) => (
             <li data-node={i}>
@@ -203,7 +203,7 @@ const down = "M12 4.5v15 M6.5 14l5.5 5.5 5.5-5.5";
           <h2 id="origin-title">Origin</h2>
           <span class="mono muted">1984 → today</span>
         </div>
-        <p class="prose-lead origin-intro">Self-taught from the first line. It started in 1998 with one line of QBasic. The story hangs on the wall above the bed: click a frame, or a moment below, to read more.</p>
+        <p class="prose-lead origin-intro">Self-taught, from one line of QBasic in 1998 to today. The story hangs on the wall above the bed: click a frame, or a moment below, to read more.</p>
         <ol class="timeline grid-cells">
           {origin.map((m, i) => (
             <li class="moment" data-origin={i}>
@@ -221,28 +221,9 @@ const down = "M12 4.5v15 M6.5 14l5.5 5.5 5.5-5.5";
     </section>
 
     <!-- 05 SARAJEVO -->
-    <section class="s s-refs" id="references" data-key="6" aria-labelledby="refs-title">
-      <div class="panel col-left col-wide">
-        <div class="head-row">
-          <h2 id="refs-title">References</h2>
-          <span class="mono muted">{references.length} people</span>
-        </div>
-        <p class="prose-lead">People I've built with, who are happy to talk about the work.</p>
-        <ul class="refs grid-cells">
-          {references.map((r) => (
-            <li>
-              <p class="ref-name">{r.name}</p>
-              <p class="muted">{r.role}</p>
-              <a class="mono link ref-mail" href={`mailto:${r.email}`} data-sfx>{r.email}</a>
-            </li>
-          ))}
-        </ul>
-      </div>
-    </section>
-
-    <section class="s s-contact" id="contact" data-key="7" aria-labelledby="contact-title">
+    <section class="s s-contact" id="contact" data-key="6" aria-labelledby="contact-title">
       <div class="panel">
-        <h2 id="contact-title" class="contact-title">Let's build<br />something.</h2>
+        <h2 id="contact-title" class="contact-title">Let’s build<br />something.</h2>
         <a class="big-mail" href={`mailto:${person.email}`} data-sfx>{person.email}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d={arrow} /></svg></a>
         <div class="actions">
           <a class="btn btn--primary" href={cv} download="Samir_Kahvedzic_CV.pdf" data-sfx>Download CV <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d={down} /></svg></a>
@@ -393,10 +374,30 @@ const down = "M12 4.5v15 M6.5 14l5.5 5.5 5.5-5.5";
     max-width: 720px;
     padding-bottom: clamp(28px, 7vh, 72px);
   }
+  /* the name, in the display face: black weight, a little expanded, set tight, lowercase like a wordmark
+     (the markup keeps the capitals, so it still reads "Samir Kahvedzic" to assistive tech and search) */
   h1 {
-    font-size: var(--step-4);
-    letter-spacing: -0.05em;
-    line-height: 0.92;
+    text-transform: lowercase;
+    font-family: var(--display);
+    font-weight: 850;
+    font-stretch: 112%;
+    font-size: clamp(3.6rem, 1.2rem + 6.6vw, 6.75rem);
+    letter-spacing: -0.055em;
+    line-height: 0.88;
+  }
+  /* always stacked: first name over surname */
+  h1 > span {
+    display: block;
+  }
+  @media (max-width: 760px) {
+    /* the stacked name is taller: keep the buttons in the first screen */
+    .hero-copy {
+      gap: 12px;
+      padding-bottom: 20px;
+    }
+    h1 {
+      font-size: 3.6rem;
+    }
   }
   .hero-role {
     font-size: var(--step-1);
@@ -657,35 +658,6 @@ const down = "M12 4.5v15 M6.5 14l5.5 5.5 5.5-5.5";
     transition: filter 400ms var(--ease-out);
   }
 
-  /* references */
-  .s-refs {
-    align-content: end;
-    padding-top: 40vh;
-  }
-  .refs {
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .refs li {
-    display: grid;
-    gap: 4px;
-    padding: 16px;
-  }
-  .ref-name {
-    font-size: var(--step-1);
-    letter-spacing: -0.02em;
-    line-height: 1.15;
-  }
-  .ref-mail {
-    margin-top: 6px;
-    width: fit-content;
-    color: var(--orange);
-    text-transform: none;
-    overflow-wrap: anywhere;
-  }
-
   /* contact */
   .s-contact {
     align-content: end;
@@ -773,7 +745,7 @@ const down = "M12 4.5v15 M6.5 14l5.5 5.5 5.5-5.5";
       align-content: end;
     }
     .s-hero {
-      padding-top: calc(var(--bar) + 50vh);
+      padding-top: calc(var(--bar) + 46vh);
     }
     .s-work {
       padding-top: 60vh;
@@ -820,8 +792,7 @@ const down = "M12 4.5v15 M6.5 14l5.5 5.5 5.5-5.5";
       align-content: end;
     }
     .skill-grid,
-    .timeline,
-    .refs {
+    .timeline {
       grid-template-columns: 1fr 1fr;
     }
     .socials {
@@ -833,8 +804,7 @@ const down = "M12 4.5v15 M6.5 14l5.5 5.5 5.5-5.5";
   }
   @media (max-width: 440px) {
     .skill-grid,
-    .timeline,
-    .refs {
+    .timeline {
       grid-template-columns: 1fr;
     }
   }
@@ -950,7 +920,7 @@ const down = "M12 4.5v15 M6.5 14l5.5 5.5 5.5-5.5";
     const idx = Math.round(s.key);
     const id = sections[idx]?.id;
     navLinks.forEach((a) => {
-      const on = a.hash === `#${id}` || (id === "toolkit" && a.hash === "#career") || (id === "contact" && a.hash === "#references");
+      const on = a.hash === `#${id}` || (id === "toolkit" && a.hash === "#career");
       a.toggleAttribute("aria-current", on);
       if (on) a.setAttribute("aria-current", "true");
     });

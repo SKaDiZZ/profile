@@ -699,7 +699,7 @@ def build():
     for i, xo in enumerate([-0.5, 0.5]):
         box(f"stringer_{i}", (0.03, stringer_len, 0.24), (sx + xo, sy0 + run_total / 2, MEZ_Z / 2 - 0.06), M["steel"], "ARCH", bevel=0, rot=(ang, 0, 0))
     # career wall: framed logos of the companies, climbing the brick in step with the stair
-    #   (Toni Digital, OVRLAY, Roarington, WeOwn, DeFinity, Findustrial: bottom to top, like the career
+    #   (Toni Digital, OVRLAY, Roarington, WeOwn, Definity, Findustrial: bottom to top, like the career
     #   treads; each frame also steps up with the stair, so neighbours clear each other)
     logo_sizes = [(0.6, 0.45), (0.48, 0.48), (0.6, 0.45), (0.48, 0.48), (0.6, 0.45), (0.6, 0.45)]
     for k, (lw, lh) in enumerate(logo_sizes):
@@ -875,8 +875,7 @@ def build():
         ((-0.2, -6.6, 3.0), (6.0, -4.15, 3.0)),   # 3 career: stair + all six logos left of the panel
         ((3.4, -3.6, 5.1), (-1.6, 1.6, 0.6)),     # 4 toolkit: over the whole loft from up front
         ((2.9, -1.6, 4.5), (1.35, 4.0, 4.55)),    # 5 origin: gallery over the bed
-        ((-0.6, -0.8, 2.5), (-9.0, 0.3, 2.5)),    # 6 references: out through the glazing
-        ((-4.3, -0.6, 2.6), (-14.0, 0.4, 1.7)),   # 7 contact: at the glass, looking down at the city
+        ((-4.3, -0.6, 2.6), (-14.0, 0.4, 1.7)),   # 6 contact: at the glass, looking down at the city
     ]
     for i, (cpos, lpos) in enumerate(keys):
         empty(f"CAM_{i}", cpos)

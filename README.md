@@ -23,7 +23,7 @@ The site is a GitHub Pages project site, so everything is served under the `/pro
 
 ## Updating content
 
-- Text, jobs, projects, skills, references, origin story: `src/data/profile.ts`
+- Text, jobs, projects, skills, origin story: `src/data/profile.ts`
 - CV download: replace `src/assets/documents/Samir_Kahvedzic_CV.pdf`
 - 3D avatar: `public/models/samir.glb` (compressed with `npx @gltf-transform/cli optimize in.glb public/models/samir.glb --compress meshopt --texture-compress webp --texture-size 1024`)
 - Design system notes: `DESIGN.md`

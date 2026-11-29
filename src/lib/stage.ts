@@ -4,7 +4,7 @@
 export const STATIONS = ["Reading corner", "Work table", "Shelf", "Stairs", "Gallery", "Window"] as const;
 
 // Camera keyframes map to page sections in order; each keyframe sits at a station.
-export const KEY_STATION = [0, 1, 2, 3, 3, 4, 5, 5];
+export const KEY_STATION = [0, 1, 2, 3, 3, 4, 5];
 
 export type Stage = {
   key: number; // continuous keyframe position, 0..KEY_STATION.length - 1

@@ -8,8 +8,12 @@ import { person } from "../data/profile";
     <span class="muted">Profile — {new Date().getFullYear()}</span>
   </div>
   <div class="pre-mid">
-    <p class="pre-count" aria-live="polite"><span id="pre-num">000</span><span class="pre-pct">%</span></p>
-    <p class="mono muted" id="pre-status">Loading the world</p>
+    <!-- the count, then "Ready." slides up in its place; only the status line speaks to screen readers -->
+    <div class="pre-big" aria-hidden="true">
+      <p class="pre-count"><span id="pre-num">000</span><span class="pre-pct">%</span></p>
+      <p class="pre-ready">Ready<span class="pre-pct">.</span></p>
+    </div>
+    <p class="mono muted pre-status" id="pre-status" role="status" aria-live="polite">Loading the world</p>
   </div>
   <div class="pre-bottom">
     <div class="pre-bar" aria-hidden="true"><span id="pre-fill"></span></div>
@@ -54,6 +58,68 @@ import { person } from "../data/profile";
     align-self: center;
     display: grid;
     gap: 10px;
+  }
+  .pre-big {
+    display: grid;
+    overflow: hidden;
+    /* the mask needs room below the baseline for the "y" of Ready; the negative margin keeps the layout */
+    font-size: clamp(5rem, 22vw, 16rem);
+    padding-block: 0.04em 0.22em;
+    margin-bottom: -0.18em;
+  }
+  .pre-count,
+  .pre-ready {
+    grid-area: 1 / 1;
+    transition:
+      transform 900ms var(--ease-out),
+      opacity 700ms var(--ease-out);
+  }
+  .pre-ready {
+    font-size: 1em;
+    font-weight: 500;
+    letter-spacing: -0.06em;
+    line-height: 0.85;
+    transform: translateY(105%);
+    opacity: 0;
+  }
+  .is-ready .pre-count {
+    transform: translateY(-105%);
+    opacity: 0;
+  }
+  .is-ready .pre-ready {
+    transform: none;
+    opacity: 1;
+    transition-delay: 140ms;
+  }
+  .pre-ready .pre-pct {
+    font-size: 1em;
+    vertical-align: baseline;
+    margin-left: 0;
+  }
+  .pre-status {
+    transition: opacity 260ms var(--ease-out);
+  }
+  .pre-status.is-swapping {
+    opacity: 0;
+  }
+  .pre-bar {
+    transition: opacity 600ms var(--ease-out) 300ms;
+  }
+  .is-ready .pre-bar {
+    opacity: 0.35;
+  }
+  /* the suggested way in breathes, so it's clear what to do next */
+  .is-ready .btn.is-suggested {
+    animation: pre-pulse 2.2s var(--ease-out) 1s infinite;
+  }
+  @keyframes pre-pulse {
+    0% {
+      box-shadow: 0 0 0 0 color-mix(in srgb, var(--orange) 55%, transparent);
+    }
+    70%,
+    100% {
+      box-shadow: 0 0 0 14px color-mix(in srgb, var(--orange) 0%, transparent);
+    }
   }
   .pre-count {
     font-size: clamp(5rem, 22vw, 16rem);
@@ -153,6 +219,20 @@ import { person } from "../data/profile";
     num.textContent = String(Math.round(shown)).padStart(3, "0");
     fill.style.width = `${shown}%`;
     if (shown < 100 || !ready) requestAnimationFrame(tick);
+    // hold 100 for a beat, then hand over to "Ready."
+    else setTimeout(showReady, 280);
+  };
+
+  let readyShown = false;
+  const showReady = () => {
+    if (readyShown) return;
+    readyShown = true;
+    el.classList.add("is-ready");
+    status.classList.add("is-swapping");
+    setTimeout(() => {
+      status.textContent = "The loft is ready. Choose how to enter.";
+      status.classList.remove("is-swapping");
+    }, 260);
   };
   requestAnimationFrame(tick);
 
@@ -160,7 +240,6 @@ import { person } from "../data/profile";
     if (ready) return;
     ready = true;
     target = 100;
-    status.textContent = "Ready";
     buttons.forEach((b) => (b.disabled = false));
     // reduced motion: silence is the default; otherwise honour the last choice
     const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -170,7 +249,9 @@ import { person } from "../data/profile";
     } catch {
       /* storage blocked */
     }
-    buttons[reduced || lastOff ? 1 : 0].focus({ preventScroll: true });
+    const suggested = buttons[reduced || lastOff ? 1 : 0];
+    suggested.classList.add("is-suggested");
+    suggested.focus({ preventScroll: true });
   };
   window.addEventListener("world:progress", (e) => {
     target = Math.max(target, Math.min(99, (e as CustomEvent<number>).detail));

@@ -17,10 +17,10 @@ export const person = {
   url: "https://skadizz.github.io/profile/",
   current: { company: "Toni Digital", since: "Nov 2025" },
   pitch:
-    "I take products from idea to production. I led a team of five to launch Obsphera.ai in six months, and today I build insurance apps that serve 7 clients from one codebase.",
+    "I led a team of five to launch Obsphera.ai in six months. Today I build the insurance apps that serve seven clients from one codebase.",
   summary: [
-    "Senior Software Developer with 18 years of experience building web applications, from digital insurance and fintech platforms to immersive 3D experiences. At Toni Digital I build configurable Angular insurance applications for 7 clients in an Nx and pnpm monorepo on Azure.",
-    "Deep expertise in TypeScript, Angular and React, plus hands-on Node.js, Hono, Cloudflare, Python and AWS. I mentor junior developers and share what I know through technical writing and open source.",
+    "I’ve spent 18 years building web applications, from digital insurance and fintech platforms to immersive 3D experiences.",
+    "My core is TypeScript, Angular and React, with hands-on Node.js, Hono, Cloudflare, Python and AWS. I mentor junior developers and share what I know through technical writing and open source.",
   ],
 };
 
@@ -78,7 +78,7 @@ export const experience: Job[] = [
     points: [
       "Led a team of 5 developers to build and launch Obsphera.ai in 6 months: a service that turns photos and videos into web-optimized 3D models using Gaussian splatting (React, Next.js, Three.js, AI integrations).",
       "Processed 100+ 3D models for a growing user base, including automotive brands such as BMW and Mercedes-Benz.",
-      "Built the Gaussian splatting pipeline backend with Node.js, Express, Python and AWS SageMaker, producing a model in about 5 minutes on average depending on scene size and input.",
+      "Built the Gaussian splatting pipeline backend with Node.js, Express, Python and AWS SageMaker, producing a model in about 5 minutes on average, depending on scene size and input.",
       "Built the Obsphera.ai .splat viewer in Three.js and React.",
       "Extended the open-source SuperSplat editor for .splat editing instead of building one from scratch, saving an estimated 6+ months of development.",
       "Built the first Classic Car Metaland for Roarington using Three.js, Angular SSR and Pixel Streaming (Arcware, Unreal Engine).",
@@ -266,7 +266,6 @@ export const bsides: BSide[] = [
   { client: "WeOwn", name: "Market operator app", tags: ["Angular"] },
   { client: "WeOwn", name: "Money Turtle", tags: ["Angular", "PWA"] },
   { client: "Findustrial", name: "Pay-per-use platform", url: "https://app.findustrial.io", tags: ["Angular", "IoT"] },
-  { client: "Personal", name: "Speed coding: brick breaker", url: "https://www.youtube.com/watch?v=N8jMzuNdSew", tags: ["Canvas", "JavaScript", "Video"] },
 ];
 
 export const skills: { group: string; items: string[] }[] = [
@@ -293,14 +292,6 @@ export const languages = [
   { name: "English", level: "Professional working proficiency" },
 ];
 
-export const references = [
-  { name: "Florian Batliner-Staber", role: "OVRLAY Labs d.o.o., Sarajevo", email: "florian.batliner@ovrlay.world" },
-  { name: "Ermin Džinić", role: "AWS", email: "ermindzinic@gmail.com" },
-  { name: "Anil Mujagić", role: "CTO, ZeKju", email: "anil.mujagic@gmail.com" },
-  { name: "Darko Suljić", role: "CTO, Olympia Tech", email: "darko_suljic@outlook.com" },
-  { name: "Ajdin Kahrović", role: "Engineering Manager, Defi App", email: "kahrovic@hotmail.com" },
-];
-
 export type Memory = {
   year: string;
   title: string;
@@ -318,7 +309,7 @@ export const origin: Memory[] = [
   { year: "2003", title: "Graduated from Četvrta gimnazija Ilidža", titleBs: "Matura", image: "cetvrtagim", alt: "Painted illustration of Četvrta gimnazija Ilidža" },
   { year: "2004", title: "My first web page", titleBs: "Prva web stranica", note: "For a local business. HTML, CSS and a little JavaScript, then a small design studio with a school friend." },
   { year: "2005–12", title: "akirapowered.com", titleBs: "Teme i pluginovi", note: "Free and premium WordPress and e107 themes and plugins. It taught me the craft and brought friends from all over the world." },
-  { year: "2008", title: "First remote job, for Canada", titleBs: "Prvi posao na daljinu", note: "Sudo Host Inc. The start of 18 years of shipping for the web." },
+  { year: "2008", title: "First remote job, for a Canadian company", titleBs: "Prvi posao na daljinu", note: "Sudo Host Inc. The start of 18 years of shipping for the web." },
   { year: "2010", title: "Master's degree, University of Sarajevo", titleBs: "Magistar književnosti", note: "Bosnian Language and Literature. Words and code, both.", image: "ffs", alt: "Painted illustration of the University of Sarajevo Faculty of Philosophy" },
   { year: "2013", title: "Married", titleBs: "Vjenčanje", image: "samiriadela", alt: "Painted portrait of Samir and his wife" },
   { year: "2014", title: "Became a father", titleBs: "Postao sam otac", image: "baby", alt: "Painted portrait of Samir holding his newborn child" },

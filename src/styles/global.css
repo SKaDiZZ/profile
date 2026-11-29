@@ -1,5 +1,7 @@
 @import "@fontsource-variable/geist/index.css";
 @import "@fontsource-variable/geist-mono/index.css";
+/* display face, for the name only: Archivo with its width axis (heavy and a little expanded) */
+@import "@fontsource-variable/archivo/wdth.css";
 
 :root {
   --bg: #000000;
@@ -11,6 +13,7 @@
   --orange: #ff4d1a;
 
   --font: "Geist Variable", "Geist", ui-sans-serif, system-ui, sans-serif;
+  --display: "Archivo Variable", "Geist Variable", ui-sans-serif, system-ui, sans-serif;
   --mono: "Geist Mono Variable", "Geist Mono", ui-monospace, monospace;
 
   --gutter: clamp(16px, 2.2vw, 32px);

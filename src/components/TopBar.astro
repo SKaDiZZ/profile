@@ -4,7 +4,6 @@ const items = [
   { href: "#work", label: "Work" },
   { href: "#career", label: "Career" },
   { href: "#origin", label: "Origin" },
-  { href: "#references", label: "References" },
 ];
 ---
 
@@ -42,12 +41,17 @@ const items = [
     background: #000;
     border-bottom: 1px solid var(--line);
   }
+  /* the name as a small wordmark, in the hero's display face */
   .bar-name {
     display: inline-flex;
     align-items: center;
     gap: 10px;
-    font-weight: 600;
-    letter-spacing: -0.02em;
+    font-family: var(--display);
+    font-weight: 800;
+    font-stretch: 112%;
+    font-size: 1.05rem;
+    letter-spacing: -0.04em;
+    text-transform: lowercase;
     width: fit-content;
   }
   .live {

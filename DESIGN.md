@@ -16,11 +16,12 @@ colors:
   signal-orange: "#ff4d1a"
 typography:
   display:
-    fontFamily: "Geist Variable, Geist, ui-sans-serif, system-ui, sans-serif"
-    fontSize: "clamp(3rem, 1.6rem + 6vw, 6rem)"
-    fontWeight: 500
-    lineHeight: 0.92
-    letterSpacing: "-0.05em"
+    # the name only: Archivo, black weight at 112% width, stacked, lowercase
+    fontFamily: "Archivo Variable, Geist Variable, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "clamp(3.6rem, 1.2rem + 6.6vw, 6.75rem)"
+    fontWeight: 850
+    lineHeight: 0.88
+    letterSpacing: "-0.055em"
   headline:
     fontFamily: "Geist Variable, Geist, ui-sans-serif, system-ui, sans-serif"
     fontSize: "clamp(2.4rem, 1.6rem + 3.4vw, 4.8rem)"
@@ -186,14 +187,16 @@ A night palette: black, a ladder of greys for text and rules, and a single hot o
 
 ## Typography
 
+**Name Font:** Archivo Variable, black weight at 112% width (with Geist as fallback), for the name only
 **Display Font:** Geist Variable (with Geist, ui-sans-serif, system-ui)
 **Body Font:** Geist Variable (same family)
 **Label/Mono Font:** Geist Mono Variable (with Geist Mono, ui-monospace)
 
-**Character:** One neutral grotesk set tight and large does all the talking; its mono sibling, tiny and uppercase, does all the labelling, like a slate's printed fields against handwriting.
+**Character:** One neutral grotesk set tight and large does all the talking; its mono sibling, tiny and uppercase, does all the labelling, like a slate's printed fields against handwriting. The one exception is the name: a heavy, slightly expanded grotesk, stacked and set lowercase, so the person reads apart from the interface like a wordmark.
 
 ### Hierarchy
-- **Display** (500, step 4, 0.92, -0.05em): the name in the first viewport and the contact headline. Balanced wrap.
+- **Name** (Archivo 850 at 112% width, clamp 3.6rem to 6.75rem, 0.88, -0.055em): the name in the first viewport, always stacked on two lines, lowercase (by CSS; the text keeps its capitals). Nowhere else.
+- **Display** (500, step 4, 0.92, -0.05em): the contact headline. Balanced wrap.
 - **Headline** (500, step 3, 0.98, -0.035em): one per panel, the section head.
 - **Numeral** (500, step 2, 1, -0.04em, tabular): timeline years. The preloader counter is the same voice at stage scale (clamp 5rem to 16rem, -0.06em, 0.85) with an orange `%`.
 - **Title** (500, step 1, 1.15, -0.02em): sub-heads, project row names, job companies, reference names, hero role line.
