@@ -11,6 +11,7 @@ import { radialTexture, smooth } from "./world/util";
 import { HoverBox, type HoverTarget } from "./world/hover";
 import { IntroLines, RevealEffect } from "./world/reveal";
 import { WallClock } from "./world/clock";
+import { Darts } from "./world/darts";
 
 /* ------------------------------------------------------------------ camera */
 
@@ -536,6 +537,7 @@ function WorldCanvas({ avatar, loft, frames, logos, labels }: WorldProps) {
         <Avatar src={avatar} />
         <LiveProps />
         <WallClock />
+        <Darts />
       </Suspense>
       <EffectComposer multisampling={mobile ? 0 : 4}>
         <Bloom mipmapBlur luminanceThreshold={1} luminanceSmoothing={0.2} intensity={mobile ? 0.7 : 0.95} radius={0.7} />

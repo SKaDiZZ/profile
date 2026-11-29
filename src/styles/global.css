@@ -367,3 +367,80 @@ html.is-locked .hud,
 html.is-locked .bar {
   opacity: 0;
 }
+
+/* darts: a pointer catcher over the world while playing, a score strip at the bottom, callouts above */
+.darts-catch {
+  position: fixed;
+  inset: 0;
+  z-index: 44;
+  cursor: crosshair;
+  touch-action: none;
+  outline: none;
+}
+
+.darts-hud {
+  position: fixed;
+  left: 50%;
+  bottom: max(20px, env(safe-area-inset-bottom));
+  translate: -50% 0;
+  z-index: 46;
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  padding: 14px 18px;
+  background: rgb(0 0 0 / 0.78);
+  border: 1px solid var(--line);
+}
+
+.darts-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px 18px;
+  align-items: baseline;
+}
+
+.darts-name {
+  color: var(--orange);
+}
+
+.darts-row b {
+  font-weight: 500;
+  color: var(--fg);
+}
+
+.darts-throws {
+  min-width: 15ch;
+  text-align: center;
+  color: var(--fg);
+}
+
+.darts-callout {
+  position: fixed;
+  left: 50%;
+  top: 16%;
+  z-index: 46;
+  translate: -50% 0;
+  font-family: var(--display);
+  font-weight: 850;
+  font-stretch: 112%;
+  font-size: clamp(2rem, 6vw, 4.5rem);
+  letter-spacing: -0.04em;
+  text-transform: none;
+  white-space: nowrap;
+  color: var(--fg);
+  text-shadow: 0 2px 24px rgb(0 0 0 / 0.6);
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(14px);
+  transition:
+    opacity 260ms var(--ease-out),
+    transform 420ms var(--ease-out);
+}
+
+.darts-callout.is-on {
+  opacity: 1;
+  transform: none;
+}
