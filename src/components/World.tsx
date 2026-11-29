@@ -88,6 +88,123 @@ function useAnchor(name: string) {
 }
 
 const GESTURES_IDLE = ["LookAround", "Stretch", "CheckWatch"] as const;
+
+/* ------------------------------------------------------------ facing the visitor
+ * Like a person, not a turntable: the head and chest follow the pointer all the time with the feet
+ * planted, and only when the pointer has moved well away does the body turn, stepping into it (the
+ * foot on the turning side lifts and steps first, the other follows). Applied on top of whatever the
+ * mixer has posed this frame, rotating bones about world axes so their local axes don't matter.
+ */
+const REST_YAW = -0.25;
+const YAW_RANGE = 0.55; // how far the pointer can pull him round, either way
+const TURN_AT = 0.32; // start a step-turn when the head would have to look further than this
+type BodyState = {
+  yaw: number; from: number; to: number; t: number; dur: number; side: number;
+  look: number; pitch: number; lookW: number; want: number; settled: number;
+  // per bone: its pose before our offset, and the pose we left it in. The mixer only rewrites a bone when
+  // its animated value changes, so a held pose would otherwise keep our offset and add it again next frame.
+  touched: Map<THREE.Object3D, { base: THREE.Quaternion; applied: THREE.Quaternion }>;
+};
+const UP = new THREE.Vector3(0, 1, 0);
+const _right = new THREE.Vector3();
+const _legAxis = new THREE.Vector3();
+const _toe = new THREE.Vector3();
+const _heel = new THREE.Vector3();
+const _axis = new THREE.Vector3();
+const _pq = new THREE.Quaternion();
+const _q = new THREE.Quaternion();
+const easeInOut = (x: number) => (x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2);
+const bump = (x: number) => (x <= 0 || x >= 1 ? 0 : Math.sin(x * Math.PI));
+
+let frameTouched: BodyState["touched"] | null = null;
+
+/** Rotate a bone about a world-space axis, on top of its current pose. */
+function turnBone(bone: THREE.Object3D | undefined, axis: THREE.Vector3, angle: number) {
+  if (!bone?.parent || !angle) return;
+  if (frameTouched && !frameTouched.has(bone)) {
+    frameTouched.set(bone, { base: bone.quaternion.clone(), applied: new THREE.Quaternion() });
+  }
+  bone.parent.getWorldQuaternion(_pq);
+  _axis.copy(axis).applyQuaternion(_pq.invert());
+  bone.quaternion.premultiply(_q.setFromAxisAngle(_axis, angle));
+}
+
+function face3d(nodes: Record<string, THREE.Object3D>, root: THREE.Group, b: BodyState, s: ReturnType<typeof stage>, dt: number, gesturing: boolean) {
+  // undo last frame's offsets on any bone the mixer didn't rewrite since, then start a fresh record
+  for (const [bone, rec] of b.touched) if (bone.quaternion.equals(rec.applied)) bone.quaternion.copy(rec.base);
+  b.touched.clear();
+  if (s.reduced) {
+    root.rotation.y = REST_YAW;
+    return;
+  }
+  frameTouched = b.touched;
+  try {
+    pose(nodes, root, b, s, dt, gesturing);
+  } finally {
+    frameTouched = null;
+    for (const [bone, rec] of b.touched) rec.applied.copy(bone.quaternion);
+  }
+}
+
+function pose(nodes: Record<string, THREE.Object3D>, root: THREE.Group, b: BodyState, s: ReturnType<typeof stage>, dt: number, gesturing: boolean) {
+  const k = Math.min(1, dt * 6);
+  // where he'd like to face; a quick flick of the pointer shouldn't spin him
+  b.want = REST_YAW + THREE.MathUtils.clamp(s.pointer.x, -1, 1) * YAW_RANGE;
+  const gap = b.want - b.yaw;
+  b.settled = Math.abs(gap) > TURN_AT ? b.settled + dt : 0;
+
+  // step-turn: rotate the root over the turn, the leading foot first
+  let lead = 0;
+  let trail = 0;
+  if (b.t < 0 && b.settled > 0.18) {
+    b.from = b.yaw;
+    b.to = b.want;
+    b.side = Math.sign(gap); // + turns to his left (he faces +z, his left is +x)
+    b.dur = 0.55 + Math.abs(gap) * 0.7;
+    b.t = 0;
+  }
+  if (b.t >= 0) {
+    b.t += dt;
+    const p = Math.min(1, b.t / b.dur);
+    b.yaw = b.from + (b.to - b.from) * easeInOut(p);
+    lead = bump(p / 0.62);
+    trail = bump((p - 0.38) / 0.62);
+    if (p >= 1) b.t = -1;
+  }
+  root.rotation.y = b.yaw;
+  root.updateWorldMatrix(true, false);
+
+  // legs: lift the stepping foot (thigh forward, knee bent, foot kept roughly flat). Each leg bends about
+  // its own axis, square to the way its foot points: the idle stands with the feet turned out (the right
+  // one a lot), and bending about the body's axis would aim that knee in at the other leg.
+  _right.set(-Math.cos(b.yaw), 0, Math.sin(b.yaw)); // his right, in world space (head pitch below)
+  const legs = b.side > 0 ? ["Left", "Right"] : ["Right", "Left"];
+  for (const [side, lift] of [[legs[0], lead], [legs[1], trail]] as const) {
+    if (!lift) continue;
+    const foot = nodes[`${side}Foot`];
+    const toe = nodes[`${side}ToeBase`];
+    if (!foot || !toe) continue;
+    toe.getWorldPosition(_toe);
+    foot.getWorldPosition(_heel);
+    _toe.sub(_heel).setY(0);
+    if (_toe.lengthSq() < 1e-8) _toe.set(Math.sin(b.yaw), 0, Math.cos(b.yaw));
+    _legAxis.crossVectors(_toe.normalize(), UP).normalize(); // this leg's "right"
+    turnBone(nodes[`${side}UpLeg`], _legAxis, 0.42 * lift);
+    turnBone(nodes[`${side}Leg`], _legAxis, -0.8 * lift);
+    turnBone(foot, _legAxis, 0.38 * lift);
+  }
+
+  // head and chest look the rest of the way, and up/down a little with the pointer
+  b.lookW += ((gesturing ? 0.35 : 1) - b.lookW) * Math.min(1, dt * 3);
+  const look = THREE.MathUtils.clamp(b.want - b.yaw, -0.75, 0.75) * b.lookW;
+  const pitch = THREE.MathUtils.clamp(-s.pointer.y, -1, 1) * 0.14 * b.lookW;
+  b.look += (look - b.look) * k;
+  b.pitch += (pitch - b.pitch) * k;
+  const share: [string, number][] = [["Spine", 0.1], ["Spine1", 0.12], ["Spine2", 0.18], ["Neck", 0.25], ["Head", 0.35]];
+  for (const [name, w] of share) turnBone(nodes[name], UP, b.look * w);
+  turnBone(nodes.Neck, _right, b.pitch * 0.4);
+  turnBone(nodes.Head, _right, b.pitch * 0.6);
+}
 const GESTURES_CLICK = ["Wave", "LookAround"] as const;
 
 function Avatar({ src }: { src: string }) {
@@ -107,6 +224,7 @@ function Avatar({ src }: { src: string }) {
   const shadow = useMemo(() => radialTexture("rgba(0,0,0,0.7)", "rgba(0,0,0,0.28)"), []);
   const [hover, setHover] = useState<HoverTarget>(null);
   const brain = useRef({ base: "Idle", busy: "", returning: false, next: 9, lastGesture: "" });
+  const body = useRef<BodyState>({ yaw: REST_YAW, from: REST_YAW, to: REST_YAW, t: -1, dur: 0.7, side: 1, look: 0, pitch: 0, lookW: 1, want: REST_YAW, settled: 0, touched: new Map() });
   // eyes: the scan's eyes read half closed, so "EyesOpen" holds them a little wider; "Blink" blinks
   const face = useRef<THREE.SkinnedMesh>(null);
   const eyes = useRef({ nextBlink: 2.5, t: -1, double: false });
@@ -181,10 +299,9 @@ function Avatar({ src }: { src: string }) {
       inf[dict.Blink] = blink;
       inf[dict.EyesOpen] = 0.75 * (1 - blink);
     }
-    const target = -0.25 + (s.reduced ? 0 : s.pointer.x * 0.4);
-    group.current.rotation.y += (target - group.current.rotation.y) * Math.min(1, dt * 2.5);
-    if (s.reduced) return;
     const b = brain.current;
+    face3d(nodes, group.current, body.current, s, dt, !!b.busy);
+    if (s.reduced) return;
     // hand back to the base loop half a second before the gesture ends, while it still plays, so the
     // weights always sum to 1; the gestures are baked on the idle's own timeline, so resuming the idle
     // at the gesture's time makes the handover seamless
