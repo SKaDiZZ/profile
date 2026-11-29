@@ -6,6 +6,7 @@ import { stage } from "../../lib/stage";
 import { sound } from "../../lib/sound";
 import { BULB_GLOW, GLOW, WARM_GLOW } from "./util";
 import { HoverBox, boundsOf, type HoverTarget } from "./hover";
+import { JukeboxLights } from "./jukebox";
 
 export type FrameCard = { year: string; title: string; image?: string };
 /** A company logo framed on the stair wall; `job` is its index in the career list. */
@@ -270,7 +271,9 @@ export function Loft({ src, frames, logos, labels }: LoftProps) {
       if (o.name.startsWith("ANCHOR_")) loftAnchors.set(o.name.slice(7), o.getWorldPosition(new THREE.Vector3()));
     });
     window.dispatchEvent(new Event("loft:ready"));
-    return { screens, steps, pickables, leds, code, logoMeshes, jukeTubes };
+    const jukeParts = pickables.get("JUKE_box");
+    const jukeBox = jukeParts?.length ? boundsOf(jukeParts, 0, 0) : null;
+    return { screens, steps, pickables, leds, code, logoMeshes, jukeTubes, jukeBox };
   }, [scene, gl, frames, logos]);
 
   // brighten whatever the pointer is over
@@ -344,17 +347,6 @@ export function Loft({ src, frames, logos, labels }: LoftProps) {
       last.current = clock.elapsedTime;
       parts.code.draw(s.reduced ? 0 : clock.elapsedTime);
     }
-    // jukebox neon breathes with the music (and idles softly when it's quiet)
-    const lvl = sound.level();
-    const pulse = s.reduced ? 1 : 0.75 + lvl * 1.6 + (lvl ? 0 : 0.08 * Math.sin(clock.elapsedTime * 1.6));
-    parts.jukeTubes.forEach((m, i) => {
-      const mat = m.material as THREE.MeshBasicMaterial;
-      if (!mat.userData.base) mat.userData.base = mat.color.clone();
-      const k = mat.userData.k ?? 1;
-      const next = k + (pulse * (i % 2 ? 1.1 : 1) - k) * Math.min(1, dt * 12);
-      mat.userData.k = next;
-      mat.color.copy(mat.userData.base).multiplyScalar(next);
-    });
     // stair LEDs: the hovered career role burns brighter
     parts.steps.forEach(({ tread, led }, i) => {
       const lit = s.hoverNode === i;
@@ -379,6 +371,7 @@ export function Loft({ src, frames, logos, labels }: LoftProps) {
     <>
       <primitive object={scene} onPointerMove={move} onPointerLeave={leave} onClick={click} />
       <HoverBox target={target} />
+      <JukeboxLights tubes={parts.jukeTubes} box={parts.jukeBox} />
     </>
   );
 }

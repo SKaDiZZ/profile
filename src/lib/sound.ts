@@ -33,7 +33,13 @@ type Engine = {
   musicBus: GainNode;
   analyser: AnalyserNode;
   levelData: Uint8Array<ArrayBuffer>;
+  freqData: Uint8Array<ArrayBuffer>;
 };
+
+/** What the music is doing right now, for visuals: 0..1 per band, plus a decaying beat pulse. */
+export type Bands = { bass: number; mid: number; high: number; level: number; beat: number };
+const SILENT: Bands = { bass: 0, mid: 0, high: 0, level: 0, beat: 0 };
+const bandState = { avgBass: 0, beat: 0, last: 0, peak: { bass: 0.25, mid: 0.2, high: 0.12 } };
 
 const STORAGE = "sk-sound";
 const TRACK_KEY = "sk-track";
@@ -105,10 +111,15 @@ function build(): Engine {
   const musicBus = ctx.createGain();
   musicBus.gain.value = MUSIC_LEVEL;
   const analyser = ctx.createAnalyser();
-  analyser.fftSize = 512;
+  analyser.fftSize = 1024;
+  analyser.smoothingTimeConstant = 0.72;
   musicFilter.connect(musicBus).connect(analyser).connect(master);
 
-  return { ctx, master, droneFilter, droneGain, oscs, noise: makeNoise(ctx), musicFilter, musicBus, analyser, levelData: new Uint8Array(analyser.fftSize) };
+  return {
+    ctx, master, droneFilter, droneGain, oscs, noise: makeNoise(ctx), musicFilter, musicBus, analyser,
+    levelData: new Uint8Array(analyser.fftSize),
+    freqData: new Uint8Array(analyser.frequencyBinCount),
+  };
 }
 
 function bufferFor(e: Engine, index: number) {
@@ -219,6 +230,38 @@ export const sound = {
       sum += v * v;
     }
     return Math.min(1, Math.sqrt(sum / d.length) * 4);
+  },
+  /** Bass / mid / high energy and a beat pulse, auto-gained per band so quiet tracks still move. */
+  bands(): Bands {
+    if (!engine || !enabled || !playing) {
+      bandState.beat *= 0.9;
+      return { ...SILENT, beat: bandState.beat };
+    }
+    const { analyser, freqData, ctx } = engine;
+    analyser.getByteFrequencyData(freqData);
+    const hz = ctx.sampleRate / 2 / freqData.length;
+    const avg = (lo: number, hi: number) => {
+      const a = Math.max(1, Math.floor(lo / hz));
+      const b = Math.min(freqData.length - 1, Math.ceil(hi / hz));
+      let sum = 0;
+      for (let i = a; i <= b; i++) sum += freqData[i];
+      return sum / ((b - a + 1) * 255);
+    };
+    const raw = { bass: avg(30, 160), mid: avg(300, 2000), high: avg(4000, 11000) };
+    const pk = bandState.peak;
+    const norm = (k: "bass" | "mid" | "high") => {
+      pk[k] = Math.max(raw[k], pk[k] * 0.9985, 0.04); // slow-falling peak = automatic gain
+      return Math.min(1, raw[k] / pk[k]);
+    };
+    const out = { bass: norm("bass"), mid: norm("mid"), high: norm("high") };
+    // beat: bass jumps clearly above its running average, at most ~4 per second
+    const now = ctx.currentTime;
+    bandState.avgBass += (out.bass - bandState.avgBass) * 0.05;
+    if (out.bass > bandState.avgBass * 1.35 + 0.08 && now - bandState.last > 0.25) {
+      bandState.beat = 1;
+      bandState.last = now;
+    } else bandState.beat *= 0.88;
+    return { ...out, level: (out.bass + out.mid + out.high) / 3, beat: bandState.beat };
   },
   retune(next: number, immediate = false) {
     const changed = next !== station;
