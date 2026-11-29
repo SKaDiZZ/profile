@@ -1,0 +1,310 @@
+@import "@fontsource-variable/geist/index.css";
+@import "@fontsource-variable/geist-mono/index.css";
+
+:root {
+  --bg: #000000;
+  --fg: #f2f2f2;
+  --muted: #8a8a8a;
+  --line: #262626;
+  --line-strong: #3a3a3a;
+  --panel: rgb(0 0 0 / 0.93);
+  --orange: #ff4d1a;
+
+  --font: "Geist Variable", "Geist", ui-sans-serif, system-ui, sans-serif;
+  --mono: "Geist Mono Variable", "Geist Mono", ui-monospace, monospace;
+
+  --gutter: clamp(16px, 2.2vw, 32px);
+  --bar: 48px;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+
+  --step--1: 0.8125rem;
+  --step-0: clamp(1rem, 0.97rem + 0.15vw, 1.0625rem);
+  --step-1: clamp(1.2rem, 1.1rem + 0.5vw, 1.5rem);
+  --step-2: clamp(1.6rem, 1.3rem + 1.4vw, 2.6rem);
+  --step-3: clamp(2.4rem, 1.6rem + 3.4vw, 4.8rem);
+  --step-4: clamp(3rem, 1.6rem + 6vw, 6rem);
+
+  color-scheme: dark;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--bg);
+  -webkit-text-size-adjust: 100%;
+  scroll-padding-top: calc(var(--bar) + 12px);
+  scrollbar-color: var(--line-strong) var(--bg);
+  overflow-x: clip;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font);
+  font-size: var(--step-0);
+  line-height: 1.55;
+  letter-spacing: -0.006em;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  overflow-x: clip;
+}
+
+body.is-locked {
+  overflow: hidden;
+}
+
+::selection {
+  background: var(--orange);
+  color: #000;
+}
+
+img,
+svg,
+canvas {
+  display: block;
+  max-width: 100%;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+h1,
+h2,
+h3,
+h4,
+p {
+  margin: 0;
+}
+
+h1,
+h2,
+h3 {
+  font-weight: 500;
+  letter-spacing: -0.035em;
+  line-height: 0.98;
+  text-wrap: balance;
+}
+
+p {
+  text-wrap: pretty;
+}
+
+:focus-visible {
+  outline: 2px solid var(--orange);
+  outline-offset: 3px;
+}
+
+.mono {
+  font-family: var(--mono);
+  font-size: 0.6875rem;
+  font-weight: 450;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  font-variant-numeric: tabular-nums;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.accent {
+  color: var(--orange);
+}
+
+/* signal dot: the orange marker for live things and captions */
+.dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin: 0 2px 1px;
+  border-radius: 50%;
+  background: var(--orange);
+  vertical-align: middle;
+}
+
+.visually-hidden {
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* Buttons: hard-edged, mono, with a sliding fill */
+.btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--line-strong);
+  background: transparent;
+  color: var(--fg);
+  font-family: var(--mono);
+  font-size: 0.75rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  cursor: pointer;
+  overflow: hidden;
+  isolation: isolate;
+  transition: color 240ms var(--ease-out), border-color 240ms var(--ease-out);
+}
+
+.btn::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--fg);
+  transform: scaleY(0);
+  transform-origin: bottom;
+  transition: transform 320ms var(--ease-out);
+}
+
+.btn svg {
+  width: 14px;
+  height: 14px;
+  flex: none;
+}
+
+.btn--primary {
+  background: var(--orange);
+  border-color: var(--orange);
+  color: #000;
+}
+
+.btn--primary::before {
+  background: var(--fg);
+}
+
+@media (hover: hover) {
+  .btn:hover {
+    color: #000;
+    border-color: var(--fg);
+  }
+  .btn:hover::before {
+    transform: scaleY(1);
+  }
+}
+
+.btn:active {
+  transform: translateY(1px);
+}
+
+/* Inline link with an underline that draws in */
+.link {
+  background: linear-gradient(currentColor, currentColor) 0 100% / 0 1px no-repeat;
+  transition: background-size 320ms var(--ease-out), color 200ms;
+}
+
+@media (hover: hover) {
+  .link:hover {
+    background-size: 100% 1px;
+    color: var(--fg);
+  }
+}
+
+/* Chips */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 7px;
+  background: #161616;
+  color: #bdbdbd;
+  font-family: var(--mono);
+  font-size: 0.65rem;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+/* Hairline panels over the world */
+.panel {
+  background: var(--panel);
+  border: 1px solid var(--line);
+}
+
+.grid-cells {
+  display: grid;
+  border-top: 1px solid var(--line);
+  border-left: 1px solid var(--line);
+}
+
+.grid-cells > * {
+  border-right: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+
+.world-error {
+  position: fixed;
+  left: var(--gutter);
+  bottom: 18px;
+  z-index: 3;
+  margin: 0;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  background: #000;
+  color: var(--muted);
+}
+
+.world-error a {
+  color: var(--orange);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 1ms !important;
+    animation: none !important;
+  }
+}
+
+.skip {
+  position: fixed;
+  left: 12px;
+  top: -80px;
+  z-index: 200;
+}
+
+.skip:focus {
+  top: 12px;
+}
+
+/* label that follows the cursor over clickable things in the loft */
+.hover-label {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 70;
+  padding: 4px 7px;
+  background: rgb(0 0 0 / 0.82);
+  border: 1px solid var(--line-strong);
+  color: var(--fg);
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 160ms var(--ease-out);
+}
+
+.hover-label.is-on {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .hover-label {
+    display: none;
+  }
+}

@@ -1,0 +1,55 @@
+{
+  "title": "Choose the visual world for your profile",
+  "question": "The roll assigned The Drawing Set. Keep it, take the alternate, or re-roll.",
+  "options": [
+    {
+      "id": "assigned", "kind": "assigned", "label": "The Drawing Set", "kicker": "THE ROLL",
+      "lineage": "ISO engineering drawing sheets: zone grid, title block, revision table, redline markup",
+      "thesis": "Your career issued as a drawing set: each section is the next sheet, each job a revision.",
+      "palette": ["#dde4df", "#15191b", "#d7263d", "#2f7fa6"],
+      "materials": ["drafting film", "ink linework", "redline markup", "non-repro blue pencil"],
+      "viewport": "A full sheet frame with zone grid; the 3D avatar as a live orthographic line drawing with leader callouts, your name in ISO lettering, the revision table (REV A 2008 to REV H Toni Digital) top-right, and a title block bottom-right whose cells are EMAIL and DOWNLOAD CV.",
+      "risk": "Can tip into generic 'blueprint' cliché if it goes blue-and-white or the lettering is timid.",
+      "raised": [
+        {"from": "drawcord-cape", "raise": "One control transforms the sheet: picking a revision redlines every matching project, skill and story across the page."},
+        {"from": "crt-arcade", "raise": "The zone grid rules every alignment; nothing sits off-grid at any width."},
+        {"from": "oscilloscope", "raise": "Every claim is a dimension: 7 clients, 6 months, 100+ models, 18 years drawn as dimension lines."},
+        {"from": "cyclorama", "raise": "Each sheet is a named, deep-linkable state (#sheet-3)."}
+      ],
+      "html": ".impeccable/mocks/decision/assigned.html"
+    },
+    {
+      "id": "model-pick", "kind": "pick", "label": "Programme of Events", "kicker": "IMPECCABLE’S PICK",
+      "lineage": "Sarajevo 1984 Winter Games identity programme: results boards, pictogram system, event schedule (discipline only, no emblem or mascot)",
+      "thesis": "Born in Sarajevo the year of the Games: your career set as the event programme and results board.",
+      "palette": ["#f3f6fa", "#1d3f94", "#e03a2f", "#2c8a4b"],
+      "materials": ["offset print", "pictogram system", "results board"],
+      "viewport": "A deep programme-blue band with your name huge in white, '1984' ghosted behind; below, a results board listing each job as an event with its result (7 clients, 6 months).",
+      "risk": "The most personal hook but the familiar Swiss-poster look many portfolios reach for; must avoid any trademarked Olympic marks.",
+      "html": ".impeccable/mocks/decision/model-pick.html"
+    },
+    {"id": "c-cyc", "kind": "challenger", "catalogId": "stagecraft-theater-lighting-cyclorama-dawn", "label": "Cyclorama Dawn", "verdict": "declined",
+     "lineage": "theatre lighting cyclorama", "thesis": "Career as a lighting cue sequence from night (1998) to day (now).", "palette": ["#05060a","#1f3fbf","#e58aa8","#ffffff"], "materials": ["light wash","stencil cue labels"], "viewport": "Black cyc with a cobalt horizon band rising.", "risk": "Mood over proof.",
+     "case": "Lovely for the origin story, but hiring managers don't identify with it and work proof gets lost.", "kept": "Named, deep-linkable states for each sheet."},
+    {"id": "c-cape", "kind": "challenger", "catalogId": "textiles-weave-drape-fashion-drawcord-transforming-cape", "label": "Drawcord Cape", "verdict": "declined",
+     "lineage": "transforming fashion", "thesis": "One cord pull reshapes the plane.", "palette": ["#0b0b0b","#c9a13b","#5a6470"], "materials": ["matte silk","gold cord"], "viewport": "Black semicircle with a gold cord.", "risk": "No link to your work.",
+     "case": "No audience link to software or 3D work.", "kept": "One control transforms the whole page (the revision selector)."},
+    {"id": "c-match", "kind": "challenger", "catalogId": "vernacular-ephemera-matchbook-drawer", "label": "Matchbook Drawer", "verdict": "declined",
+     "lineage": "club matchbooks", "thesis": "Each project a pocketable cover.", "palette": ["#5a1a1f","#1f4a35","#0c0c0c","#c8a24a"], "materials": ["foil","striker strip"], "viewport": "A fan of covers.", "risk": "Nostalgia novelty.",
+     "case": "Charming but reads as nightlife, not engineering.", "kept": "Each project is one complete composition."},
+    {"id": "c-citypop", "kind": "challenger", "catalogId": "pop-culture-shelf-city-pop-airbrush", "label": "City-Pop Sleeve", "verdict": "declined",
+     "lineage": "80s city-pop covers", "thesis": "Career along one sunset horizon.", "palette": ["#f7b39a","#e98aa6","#a9d3f0","#5cc6c9"], "materials": ["airbrush","chrome script"], "viewport": "Sunset sleeve with chrome name.", "risk": "Pure costume.",
+     "case": "Loses both axes: no proof, no audience fit.", "kept": "One datum line everything hangs on."},
+    {"id": "c-crt", "kind": "challenger", "catalogId": "medium-native-crt-arcade-pixel-glow", "label": "Arcade Cabinet", "verdict": "declined",
+     "lineage": "pixel arcade screens", "thesis": "Career as levels from QBasic to now.", "palette": ["#000000","#ff3d6e","#3df2ff","#ffe14d"], "materials": ["pixels","scanlines"], "viewport": "Pixel title screen, PRESS START.", "risk": "Gimmick that undersells seniority.",
+     "case": "Fits the QBasic origin but undersells a senior lead.", "kept": "Strict grid: nothing off-grid."},
+    {"id": "c-scope", "kind": "challenger", "catalogId": "scientific-notation-oscilloscope-signal-bench", "label": "Signal Bench", "verdict": "declined",
+     "lineage": "CRT oscilloscopes", "thesis": "Career as a triggered waveform.", "palette": ["#0a0f0a","#39ff6a","#ffb000"], "materials": ["phosphor","graticule"], "viewport": "Green trace on a graticule.", "risk": "Neon-on-black dev cliché.",
+     "case": "The near-black neon look every dev portfolio ships.", "kept": "Every claim measured: numbers as dimensions."}
+  ],
+  "reroll": {"registers": ["safer", "bolder"]},
+  "canon": true,
+  "canonCard": {"kind": "canon", "label": "The category standard", "thesis": "A clean senior-engineer portfolio, executed impeccably.", "palette": ["#0b0d12","#e8eaf0","#7c9cff"], "materials": ["clean grid","case-study cards"], "viewport": "Name and title left, avatar right, case studies below.", "risk": "Indistinguishable from other portfolios by design."},
+  "steer": true,
+  "buildPath": {"value": "code", "toggle": false}
+}

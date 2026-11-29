@@ -1,0 +1,220 @@
+---
+// The "read more" drawer: opened by clicking things in the loft
+// (shelf objects, gallery frames, stair steps). Not a modal: the page keeps
+// scrolling behind it, Esc or the close button puts it away.
+import { singles, experience } from "../data/profile";
+
+interface Props {
+  origin: { year: string; title: string; titleBs: string; note?: string; image?: string; alt?: string }[];
+}
+const { origin } = Astro.props;
+const data = {
+  projects: Object.fromEntries(singles.map((s) => [s.id, s])),
+  origin,
+  career: experience,
+};
+---
+
+<aside class="detail" id="detail" aria-labelledby="detail-title" hidden tabindex="-1">
+  <div class="detail-head">
+    <p class="mono muted" id="detail-kicker"></p>
+    <button class="detail-close btn" type="button" id="detail-close" aria-label="Close details">
+      Close
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M6 6l12 12 M18 6L6 18" /></svg>
+    </button>
+  </div>
+  <div class="detail-body" id="detail-body"></div>
+</aside>
+
+<script type="application/json" id="detail-data" set:html={JSON.stringify(data)} />
+
+<style>
+  .detail {
+    position: fixed;
+    top: calc(var(--bar) + 12px);
+    right: 12px;
+    bottom: 12px;
+    z-index: 60;
+    width: min(460px, calc(100vw - 24px));
+    display: grid;
+    grid-template-rows: auto 1fr;
+    background: #000;
+    border: 1px solid var(--line-strong);
+    box-shadow: 0 30px 80px -20px rgb(0 0 0 / 0.8);
+    transform: translateX(0);
+    transition: transform 420ms var(--ease-out), opacity 300ms var(--ease-out);
+  }
+  .detail[hidden] {
+    display: grid;
+    transform: translateX(calc(100% + 24px));
+    opacity: 0;
+    pointer-events: none;
+    visibility: hidden;
+  }
+  .detail:focus {
+    outline: none;
+  }
+  .detail-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 12px 12px 20px;
+    border-bottom: 1px solid var(--line);
+  }
+  .detail-close {
+    min-height: 36px;
+  }
+  .detail-body {
+    overflow-y: auto;
+    padding: 22px 20px 28px;
+    display: grid;
+    align-content: start;
+    gap: 16px;
+  }
+  .detail-body :global(h2) {
+    font-size: var(--step-2);
+  }
+  .detail-body :global(.d-sub) {
+    color: var(--orange);
+    font-family: var(--mono);
+    font-size: 0.75rem;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+  .detail-body :global(.d-lead) {
+    font-size: var(--step-1);
+    line-height: 1.35;
+    letter-spacing: -0.015em;
+  }
+  .detail-body :global(ul) {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: grid;
+    gap: 8px;
+    color: #cfcfcf;
+  }
+  .detail-body :global(li) {
+    position: relative;
+    padding-left: 20px;
+  }
+  .detail-body :global(li)::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 0.72em;
+    width: 8px;
+    height: 1px;
+    background: var(--orange);
+  }
+  .detail-body :global(.d-img) {
+    width: 100%;
+    max-height: 300px;
+    object-fit: contain;
+    background: #e9e1d2;
+    padding: 18px;
+  }
+  .detail-body :global(.chips) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .detail-body :global(.d-nav) {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    padding-top: 14px;
+    border-top: 1px solid var(--line);
+  }
+</style>
+
+<script>
+  import { sound } from "../lib/sound";
+
+  type Project = { id: string; name: string; nameBs: string; client: string; years: string; role: string; summary: string; points: string[]; stack: string[]; url?: string };
+  type Moment = { year: string; title: string; titleBs: string; note?: string; image?: string; alt?: string };
+  type Job = { company: string; role: string; type: string; place: string; start: string; end: string; points: string[] };
+  type Open = { kind: "project"; id: string } | { kind: "origin"; index: number } | { kind: "career"; index: number };
+
+  const data = JSON.parse(document.getElementById("detail-data")!.textContent!) as {
+    projects: Record<string, Project>;
+    origin: Moment[];
+    career: Job[];
+  };
+  const el = document.getElementById("detail")!;
+  const body = document.getElementById("detail-body")!;
+  const kicker = document.getElementById("detail-kicker")!;
+  const close = document.getElementById("detail-close")!;
+  let returnTo: Element | null = null;
+  let current: Open | null = null;
+
+  const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
+  const list = (items: string[]) => `<ul>${items.map((p) => `<li>${esc(p)}</li>`).join("")}</ul>`;
+  const chips = (items: string[]) => `<p class="chips">${items.map((t) => `<span class="chip">${esc(t)}</span>`).join("")}</p>`;
+  const nav = (i: number, n: number) =>
+    `<div class="d-nav"><button class="btn" type="button" data-step="-1" ${i <= 0 ? "disabled" : ""}>Previous</button><button class="btn" type="button" data-step="1" ${i >= n - 1 ? "disabled" : ""}>Next</button></div>`;
+
+  const render = (o: Open) => {
+    current = o;
+    if (o.kind === "project") {
+      const p = data.projects[o.id];
+      if (!p) return false;
+      kicker.textContent = `Shelf · ${p.client.split(" · ")[0]}`;
+      body.innerHTML = `
+        <h2 id="detail-title">${esc(p.name)}</h2>
+        <p class="d-sub">${esc(p.role)} · ${esc(p.years)}</p>
+        <p class="d-lead">${esc(p.summary)}</p>
+        ${list(p.points)}
+        ${chips(p.stack)}
+        ${p.url ? `<p><a class="btn" href="${esc(p.url)}" target="_blank" rel="noopener">Visit ${esc(new URL(p.url).hostname)}</a></p>` : ""}`;
+    } else if (o.kind === "origin") {
+      const m = data.origin[o.index];
+      if (!m) return false;
+      kicker.textContent = `Gallery · ${o.index + 1} of ${data.origin.length}`;
+      body.innerHTML = `
+        ${m.image ? `<img class="d-img" src="${esc(m.image)}" alt="${esc(m.alt ?? "")}" />` : ""}
+        <h2 id="detail-title">${esc(m.year)}</h2>
+        <p class="d-sub">${esc(m.title)}</p>
+        <p class="mono muted" lang="bs">${esc(m.titleBs)}</p>
+        ${m.note ? `<p class="d-lead">${esc(m.note)}</p>` : ""}
+        ${nav(o.index, data.origin.length)}`;
+    } else {
+      const j = data.career[o.index];
+      if (!j) return false;
+      kicker.textContent = `Stairs · step ${o.index + 1} of ${data.career.length}`;
+      body.innerHTML = `
+        <h2 id="detail-title">${esc(j.company)}</h2>
+        <p class="d-sub">${esc(j.role)} · ${esc(j.start)} – ${esc(j.end)}</p>
+        <p class="mono muted">${esc(j.type)} · ${esc(j.place)}</p>
+        ${list(j.points)}
+        ${nav(o.index, data.career.length)}`;
+    }
+    return true;
+  };
+
+  const open = (o: Open) => {
+    if (!render(o)) return;
+    if (el.hidden) returnTo = document.activeElement;
+    el.hidden = false;
+    el.focus({ preventScroll: true });
+  };
+  const hide = () => {
+    if (el.hidden) return;
+    el.hidden = true;
+    current = null;
+    if (returnTo instanceof HTMLElement) returnTo.focus({ preventScroll: true });
+  };
+
+  window.addEventListener("detail:open", (e) => open((e as CustomEvent<Open>).detail));
+  close.addEventListener("click", hide);
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") hide();
+  });
+  body.addEventListener("click", (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLButtonElement>("[data-step]");
+    if (!b || !current || current.kind === "project") return;
+    sound.click();
+    open({ ...current, index: current.index + Number(b.dataset.step) });
+  });
+</script>

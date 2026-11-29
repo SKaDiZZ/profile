@@ -1,19 +1,56 @@
-# My profile website
+# Samir Kahvedzic: profile
 
-Profile website hosted on GitHub pages made with React. You can check my website at [https://samirkahvedzic.info](https://samirkahvedzic.info);
+Personal profile site, live at **https://skadizz.github.io/profile/**.
 
-Project is made using Vite, React, TailwindCSS.
+Built with [Astro](https://astro.build) (static output) and a React + Three.js island for the 3D avatar. All content lives in one typed file, `src/data/profile.ts`, sourced from the resume in `src/assets/documents/Samir_Kahvedzic_CV.pdf`.
 
-### Build
-
-```bash
-npm run build
-```
-
-### Deployment
-
-Run to deploy to GitHub Pages
+## Develop
 
 ```bash
-npm run deploy
+npm install
+npm run dev      # http://localhost:4321/profile/
+npm run build    # type-check + static build to dist/
+npm run preview
 ```
+
+## Deploy
+
+```bash
+npm run deploy   # builds, then publishes dist/ to the gh-pages branch
+```
+
+The site is a GitHub Pages project site, so everything is served under the `/profile` base (`astro.config.mjs`).
+
+## Updating content
+
+- Text, jobs, projects, skills, references, origin story: `src/data/profile.ts`
+- CV download: replace `src/assets/documents/Samir_Kahvedzic_CV.pdf`
+- 3D avatar: `public/models/samir.glb` (compressed with `npx @gltf-transform/cli optimize in.glb public/models/samir.glb --compress meshopt --texture-compress webp --texture-size 1024`)
+- Design system notes: `DESIGN.md`
+
+## The 3D loft
+
+The loft is modelled, lit and baked in Blender from code, then loaded by `src/components/world/loft.tsx`.
+
+Source assets are not in git. Fetch the Poly Haven ones with `python3 blender/fetch_polyhaven.py`, and put the two
+Sketchfab models in `blender/models/` yourself (`workspace.glb`, `beetle.glb`; see the script's docstring).
+
+```bash
+blender -b -P blender/build_loft.py -- --preview      # build the scene, render previews to blender/out/
+blender -b blender/loft.blend -P blender/bake_export.py -- --samples 384   # GPU bake + export
+npx @gltf-transform/cli optimize public/models/loft.raw.glb public/models/loft.glb \
+  --compress meshopt --texture-compress webp --texture-size 4096 \
+  --join false --flatten false --instance false --palette false --simplify false --prune false
+rm public/models/loft.raw.glb
+```
+
+Object names are the contract with the site: `PRJ_*` shelf objects and `PIC_*` gallery frames are clickable,
+`STEP_*` light up per career role, `GLOW_*` get bloom, `SCREEN_*` show live code, `ANCHOR_*` place live content,
+`CAM_n`/`LOOK_n` are the camera stops.
+
+Assets: `blender/models/workspace.glb` ("Computer Workspace Pack" by Manix3D) and `blender/models/beetle.glb`
+("Stylized Car" by Split Studios), both Sketchfab Standard license, used inside the scene only; furniture, plants,
+lamps (`python3 blender/fetch_polyhaven.py`) and textures from Poly Haven (CC0).
+
+Credits: window photo
+"Sarajevo from Bijela Tabija" by Julian Nyča (CC BY-SA 3.0); ambient "Flashlight" by kjartan_abel (CC BY 4.0).

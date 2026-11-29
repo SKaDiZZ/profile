@@ -1,0 +1,958 @@
+---
+import { Image, getImage } from "astro:assets";
+import Detail from "../components/Detail.astro";
+import Base from "../layouts/Base.astro";
+import World from "../components/World";
+import Preloader from "../components/Preloader.astro";
+import TopBar from "../components/TopBar.astro";
+import Hud from "../components/Hud.astro";
+import { person, links, experience, singles, bsides, skills, education, languages, references, origin } from "../data/profile";
+import cv from "../assets/documents/Samir_Kahvedzic_CV.pdf?url";
+import sarajevo from "../assets/images/sarajevo.png";
+import qhello from "../assets/images/qhello.png";
+import pascal from "../assets/images/pascal.png";
+import cetvrtagim from "../assets/images/cetvrtagim.png";
+import ffs from "../assets/images/ffs.png";
+import samiriadela from "../assets/images/samiriadela.png";
+import baby from "../assets/images/baby.png";
+import samirikerim from "../assets/images/samirikerim.png";
+
+const images = { sarajevo, qhello, pascal, cetvrtagim, ffs, samiriadela, baby, samirikerim };
+// origin moments with web-sized images, for the gallery frames and the detail drawer
+const originCards = await Promise.all(
+  origin.map(async (m) => ({
+    year: m.year,
+    title: m.title,
+    titleBs: m.titleBs,
+    note: m.note,
+    alt: m.alt,
+    image: m.image ? (await getImage({ src: images[m.image], width: 640, format: "webp" })).src : undefined,
+  })),
+);
+const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
+const [lead, ...more] = singles;
+const year = new Date().getFullYear();
+const arrow = "M4.5 12h15 M14 6.5l5.5 5.5-5.5 5.5";
+const ext = "M7 17L17 7 M9 7h8v8";
+const down = "M12 4.5v15 M6.5 14l5.5 5.5 5.5-5.5";
+---
+
+<Base
+  title={`${person.name}: ${person.title}, ${person.focus}`}
+  description="Samir Kahvedzic, Senior Software Developer in Sarajevo. 18 years building web apps, from insurance and fintech platforms to real-time 3D. Led Obsphera.ai from idea to launch."
+>
+  <World
+    client:only="react"
+    avatar={`${base}models/samir.glb`}
+    loft={`${base}models/loft.glb`}
+    frames={originCards.map(({ year, title, image }) => ({ year, title, image }))}
+    logos={[
+      { image: `${base}images/logos/toni.webp`, job: 0 },
+      { image: `${base}images/logos/ovrlay.webp`, job: 1 },
+      { image: `${base}images/logos/weown.webp`, job: 2 },
+      { image: `${base}images/logos/definity.webp`, job: 2 },
+      { image: `${base}images/logos/findustrial.webp`, job: 3 },
+    ]}
+    labels={{
+      PRJ_roarington: singles.find((s) => s.id === "roarington")?.name ?? "Roarington",
+      PRJ_weown: singles.find((s) => s.id === "weown")?.name ?? "WeOwn",
+      ...Object.fromEntries(experience.map((j, i) => [`STEP_${i}`, j.company])),
+      LOGO_0: "Toni Digital",
+      LOGO_1: "OVRLAY Labs",
+      LOGO_2: "WeOwn",
+      LOGO_3: "DeFinity (WeOwn)",
+      LOGO_4: "Findustrial",
+    }}
+  />
+  <Detail origin={originCards} />
+    <Preloader />
+  <TopBar />
+  <Hud />
+
+  <main id="main">
+    <!-- 01 STUDIO -->
+    <section class="s s-hero" id="top" data-key="0" aria-labelledby="hero-title">
+      <div class="hero-copy">
+        <h1 id="hero-title">{person.name}</h1>
+        <p class="hero-role">{person.title} <span class="muted">—</span> {person.focus}</p>
+        <p class="hero-pitch muted">{person.pitch}</p>
+        <p class="mono muted hero-meta">{person.locationShort} <span class="dot" aria-hidden="true"></span> Now at {person.current.company} <span class="dot" aria-hidden="true"></span> On the web since 2004</p>
+        <div class="actions">
+          <a class="btn btn--primary" href={`mailto:${person.email}`} data-sfx>Email me <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d={arrow} /></svg></a>
+          <a class="btn" href={cv} download="Samir_Kahvedzic_CV.pdf" data-sfx>Download CV <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d={down} /></svg></a>
+        </div>
+      </div>
+    </section>
+
+    <!-- 01 STUDIO, closer -->
+    <section class="s s-about" id="about" data-key="1" aria-labelledby="about-title">
+      <div class="panel col-left">
+        <h2 id="about-title">From idea<br />to production.</h2>
+        <div class="prose">
+          {person.summary.map((p) => <p>{p}</p>)}
+        </div>
+        <dl class="facts grid-cells">
+          <div><dt class="mono muted">Studied</dt><dd>{education.degree}<br /><span class="muted">{education.school}, {education.years}</span></dd></div>
+          {languages.map((l) => <div><dt class="mono muted">{l.level}</dt><dd>{l.name}</dd></div>)}
+        </dl>
+      </div>
+    </section>
+
+    <!-- 02 RECONSTRUCTION -->
+    <section class="s s-work" id="work" data-key="2" aria-labelledby="work-title">
+      <div class="panel col-left">
+        <div class="head-row">
+          <h2 id="work-title">{lead.name}</h2>
+          <span class="mono muted">{lead.years}</span>
+        </div>
+        <p class="role-line">{lead.role}</p>
+        <p class="prose-lead">{lead.summary}</p>
+        <ul class="ticks">{lead.points.map((p) => <li>{p}</li>)}</ul>
+        <p class="chips">{lead.stack.map((t) => <span class="chip">{t}</span>)}</p>
+        <div class="actions">
+          {lead.url && <a class="btn" href={lead.url} target="_blank" rel="noopener" data-sfx>Visit obsphera.ai <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d={ext} /></svg></a>}
+        </div>
+        <p class="mono muted caption"><span class="dot" aria-hidden="true"></span> Some of the work lives on the shelf: click the car or the blocks to read more.</p>
+      </div>
+
+      <div class="panel work-list col-wide">
+        <div class="head-row">
+          <h3>More work</h3>
+          <span class="mono muted">{more.length + bsides.length} projects</span>
+        </div>
+        <ol class="rows">
+          {more.map((p) => (
+            <li class="row">
+              <span class="row-name">{p.name}</span>
+              <span class="row-client muted">{p.client.split(" · ")[0]}</span>
+              <span class="row-tags">{p.stack.slice(0, 3).map((t) => <span class="chip">{t}</span>)}</span>
+              <span class="mono muted row-year">{p.years}</span>
+              {p.url ? (
+                <a class="row-link" href={p.url} target="_blank" rel="noopener" aria-label={`Visit ${p.name}`} data-sfx><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d={ext} /></svg></a>
+              ) : <span class="row-link" aria-hidden="true"></span>}
+              <p class="row-desc muted">{p.summary}</p>
+            </li>
+          ))}
+          {bsides.map((b) => (
+            <li class="row row--small">
+              <span class="row-name">{b.name}</span>
+              <span class="row-client muted">{b.client}</span>
+              <span class="row-tags">{b.tags.map((t) => <span class="chip">{t}</span>)}</span>
+              <span class="mono muted row-year">{b.url ? "Live" : "Retired"}</span>
+              {b.url ? (
+                <a class="row-link" href={b.url} target="_blank" rel="noopener" aria-label={`Open ${b.name}`} data-sfx><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d={ext} /></svg></a>
+              ) : <span class="row-link" aria-hidden="true"></span>}
+            </li>
+          ))}
+        </ol>
+      </div>
+    </section>
+
+    <!-- 03 CORE -->
+    <section class="s s-career" id="career" data-key="3" aria-labelledby="career-title">
+      <div class="panel col-left col-wide">
+        <div class="head-row">
+          <h2 id="career-title">Career</h2>
+          <span class="mono muted">{experience.length} roles · 2008 → now</span>
+        </div>
+        <p class="mono muted caption"><span class="dot" aria-hidden="true"></span> Seven roles, seven lit steps, and the companies framed up the wall. Hover a role to light its step and logo.</p>
+        <ol class="jobs">
+          {experience.map((job, i) => (
+            <li data-node={i}>
+              <details open={i === 0}>
+                <summary data-sfx>
+                  <span class="job-main">
+                    <span class="job-company">{job.company}</span>
+                    <span class="job-role muted">{job.role} · {job.type} · {job.place}</span>
+                  </span>
+                  <span class="mono job-when"><time datetime={job.startISO}>{job.start}</time> – {job.end}</span>
+                  <span class="plus" aria-hidden="true"></span>
+                </summary>
+                <ul class="ticks">{job.points.map((p) => <li>{p}</li>)}</ul>
+              </details>
+            </li>
+          ))}
+        </ol>
+      </div>
+    </section>
+
+    <!-- 03 CORE, from above -->
+    <section class="s s-skills" id="toolkit" data-key="4" aria-labelledby="skills-title">
+      <div class="panel">
+        <div class="head-row">
+          <h2 id="skills-title">Toolkit</h2>
+          <span class="mono muted">{skills.reduce((n, g) => n + g.items.length, 0)} tools</span>
+        </div>
+        <div class="skill-grid grid-cells">
+          {skills.map((g) => (
+            <div class="skill">
+              <h3 class="mono muted">{g.group}</h3>
+              <p class="chips">{g.items.map((t) => <span class="chip">{t}</span>)}</p>
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
+
+    <!-- 04 ORIGIN -->
+    <section class="s s-origin" id="origin" data-key="5" aria-labelledby="origin-title">
+      <div class="panel col-wide">
+        <div class="head-row">
+          <h2 id="origin-title">Origin</h2>
+          <span class="mono muted">1984 → today</span>
+        </div>
+        <p class="prose-lead origin-intro">Self-taught from the first line. It started in 1998 with one line of QBasic. The story hangs on the wall above the bed: click a frame, or a moment below, to read more.</p>
+        <ol class="timeline grid-cells">
+          {origin.map((m, i) => (
+            <li class="moment" data-origin={i}>
+              <span class="moment-year">{m.year}</span>
+              <h3>{m.title}</h3>
+              <p class="mono muted" lang="bs">{m.titleBs}</p>
+              {m.note && <p class="moment-note muted">{m.note}</p>}
+              {m.image && (
+                <Image class="moment-img" src={images[m.image]} alt={m.alt ?? ""} widths={[160, 320]} sizes="160px" loading="lazy" />
+              )}
+            </li>
+          ))}
+        </ol>
+      </div>
+    </section>
+
+    <!-- 05 SARAJEVO -->
+    <section class="s s-refs" id="references" data-key="6" aria-labelledby="refs-title">
+      <div class="panel col-left col-wide">
+        <div class="head-row">
+          <h2 id="refs-title">References</h2>
+          <span class="mono muted">{references.length} people</span>
+        </div>
+        <p class="prose-lead">People I've built with, who are happy to talk about the work.</p>
+        <ul class="refs grid-cells">
+          {references.map((r) => (
+            <li>
+              <p class="ref-name">{r.name}</p>
+              <p class="muted">{r.role}</p>
+              <a class="mono link ref-mail" href={`mailto:${r.email}`} data-sfx>{r.email}</a>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+
+    <section class="s s-contact" id="contact" data-key="7" aria-labelledby="contact-title">
+      <div class="panel">
+        <h2 id="contact-title" class="contact-title">Let's build<br />something.</h2>
+        <a class="big-mail" href={`mailto:${person.email}`} data-sfx>{person.email}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d={arrow} /></svg></a>
+        <div class="actions">
+          <a class="btn btn--primary" href={cv} download="Samir_Kahvedzic_CV.pdf" data-sfx>Download CV <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d={down} /></svg></a>
+          <a class="btn" href={person.phoneHref} data-sfx>{person.phone}</a>
+        </div>
+        <ul class="socials grid-cells">
+          {links.map((l) => (
+            <li>
+              <a href={l.href} target="_blank" rel="noopener me" data-sfx>
+                <span>{l.label}</span>
+                <span class="mono muted">{l.handle}</span>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d={ext} /></svg>
+              </a>
+            </li>
+          ))}
+        </ul>
+        <footer class="foot mono muted">
+          <span>© {year} {person.name}</span>
+          <span>Built in Sarajevo with Astro + Three.js</span>
+          <span>Ambient: <a class="link" href="https://freesound.org/people/kjartan_abel/sounds/610747/" target="_blank" rel="noopener">“Flashlight” by kjartan_abel</a>, <a class="link" href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></span>
+          <span>Window: <a class="link" href="https://commons.wikimedia.org/wiki/File:Sarajevo_from_Bijela_Tabija_%E2%80%93_night_1.jpg" target="_blank" rel="noopener">Sarajevo from Bijela Tabija by Julian Nyča</a>, <a class="link" href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA 3.0</a></span>
+          <span>Models: <a class="link" href="https://sketchfab.com/3d-models/computer-workspace-pack-free-0e5bbf1098aa41fdb1e78b301d7b1d7d" target="_blank" rel="noopener">workspace by Manix3D</a>, <a class="link" href="https://sketchfab.com/3d-models/stylized-car-0323feeb81e84e67a13acc964b6c609b" target="_blank" rel="noopener">car by Split Studios</a>, furniture and textures from <a class="link" href="https://polyhaven.com" target="_blank" rel="noopener">Poly Haven</a></span>
+          <span>43.8563° N · 18.4131° E</span>
+          <a class="link up" href="#top" data-sfx>Back to top <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M12 19.5v-15 M6.5 10L12 4.5 17.5 10" /></svg></a>
+        </footer>
+      </div>
+    </section>
+  </main>
+</Base>
+
+<style>
+  :global(.world-canvas) {
+    position: fixed !important;
+    inset: 0;
+    z-index: 0;
+  }
+  main {
+    position: relative;
+    z-index: 2;
+    /* empty space lets the pointer through to the loft (hover, click objects) */
+    pointer-events: none;
+  }
+  main :global(.panel),
+  main :global(.hero-copy),
+  main :global(a),
+  main :global(button),
+  main :global(summary) {
+    pointer-events: auto;
+  }
+  .s {
+    position: relative;
+    min-height: 100vh;
+    padding: calc(var(--bar) + 24px) var(--gutter) 24px;
+    display: grid;
+    align-content: center;
+    gap: 24px;
+  }
+
+  /* panels */
+  .panel {
+    padding: clamp(20px, 2.6vw, 40px);
+    display: grid;
+    gap: 22px;
+    align-content: start;
+  }
+  .col-left {
+    width: min(560px, 100%);
+  }
+  .col-wide {
+    width: min(760px, 100%);
+  }
+  h2 {
+    font-size: var(--step-3);
+  }
+  h3 {
+    font-size: var(--step-1);
+    letter-spacing: -0.02em;
+  }
+  .head-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 16px;
+    padding-bottom: 18px;
+    border-bottom: 1px solid var(--line);
+  }
+  .prose {
+    display: grid;
+    gap: 1em;
+    color: #cfcfcf;
+  }
+  .prose-lead {
+    font-size: var(--step-1);
+    line-height: 1.35;
+    letter-spacing: -0.015em;
+  }
+  .role-line {
+    color: var(--orange);
+    font-family: var(--mono);
+    font-size: 0.75rem;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+  .caption {
+    line-height: 1.6;
+  }
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .ticks {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: grid;
+    gap: 8px;
+    color: #cfcfcf;
+  }
+  .ticks li {
+    position: relative;
+    padding-left: 20px;
+  }
+  .ticks li::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 0.72em;
+    width: 8px;
+    height: 1px;
+    background: var(--orange);
+  }
+
+  /* hero */
+  .s-hero {
+    align-content: end;
+    padding-bottom: 0;
+    min-height: 100svh;
+  }
+  .hero-copy {
+    display: grid;
+    gap: 18px;
+    max-width: 720px;
+    padding-bottom: clamp(28px, 7vh, 72px);
+  }
+  h1 {
+    font-size: var(--step-4);
+    letter-spacing: -0.05em;
+    line-height: 0.92;
+  }
+  .hero-role {
+    font-size: var(--step-1);
+    letter-spacing: -0.02em;
+  }
+  .hero-pitch {
+    max-width: 52ch;
+    color: #bdbdbd;
+  }
+  .hero-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 10px;
+  }
+  .up {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .up svg {
+    width: 12px;
+  }
+
+  /* about */
+  .facts {
+    margin: 0;
+    grid-template-columns: 1fr 1fr;
+  }
+  .facts > div {
+    padding: 14px;
+    display: grid;
+    gap: 6px;
+  }
+  .facts > div:first-child {
+    grid-column: 1 / -1;
+  }
+  .facts dd {
+    margin: 0;
+  }
+
+  /* work */
+  .s-work {
+    align-content: start;
+    padding-top: calc(var(--bar) + 12vh);
+    gap: 18vh;
+  }
+  .rows {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .row {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1.6fr) 96px 32px;
+    align-items: center;
+    gap: 14px;
+    padding: 14px 0;
+    border-bottom: 1px solid var(--line);
+    transition: background 200ms, padding 300ms var(--ease-out);
+  }
+  @media (hover: hover) {
+    .row:hover {
+      background: #0d0d0d;
+      padding-left: 10px;
+    }
+    .row:hover .row-name {
+      color: var(--orange);
+    }
+  }
+  .row-name {
+    font-size: var(--step-1);
+    letter-spacing: -0.02em;
+    line-height: 1.15;
+    transition: color 200ms;
+  }
+  .row--small .row-name {
+    font-size: var(--step-0);
+  }
+  .row-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .row-year {
+    text-align: right;
+  }
+  .row-link {
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    border: 1px solid var(--line-strong);
+  }
+  .row-link svg {
+    width: 14px;
+  }
+  a.row-link:hover {
+    background: var(--orange);
+    border-color: var(--orange);
+    color: #000;
+  }
+  .row-desc {
+    grid-column: 1 / -2;
+    font-size: var(--step--1);
+    max-width: 70ch;
+  }
+
+  /* career */
+  .jobs {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    border-top: 1px solid var(--line);
+  }
+  .jobs > li {
+    border-bottom: 1px solid var(--line);
+  }
+  summary {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto 18px;
+    gap: 14px;
+    align-items: center;
+    padding: 14px 0;
+    cursor: pointer;
+    list-style: none;
+  }
+  summary::-webkit-details-marker {
+    display: none;
+  }
+  .job-main {
+    display: grid;
+    gap: 2px;
+  }
+  .job-company {
+    font-size: var(--step-1);
+    letter-spacing: -0.02em;
+    line-height: 1.15;
+    transition: color 200ms;
+  }
+  .job-role {
+    font-size: var(--step--1);
+  }
+  .job-when {
+    font-size: 0.72rem;
+    white-space: nowrap;
+  }
+  .plus {
+    position: relative;
+    width: 12px;
+    height: 12px;
+  }
+  .plus::before,
+  .plus::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 50%;
+    width: 12px;
+    height: 1px;
+    background: var(--fg);
+    transition: rotate 300ms var(--ease-out);
+  }
+  .plus::after {
+    rotate: 90deg;
+  }
+  details[open] .plus::after {
+    rotate: 0deg;
+  }
+  .jobs li:hover .job-company,
+  .jobs li:focus-within .job-company {
+    color: var(--orange);
+  }
+  /* the stair and the company logos fill the left of the frame here, so the text moves right */
+  .s-career .panel {
+    margin-left: auto;
+  }
+  .jobs .ticks {
+    padding: 0 0 20px 0;
+    font-size: var(--step-0);
+  }
+
+  /* skills */
+  .s-skills .panel {
+    width: 100%;
+  }
+  .skill-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  .skill {
+    display: grid;
+    align-content: start;
+    gap: 12px;
+    padding: 16px;
+    min-height: 150px;
+  }
+  .skill h3 {
+    font-size: 0.6875rem;
+    letter-spacing: 0.04em;
+  }
+
+  /* origin */
+  .s-origin {
+    align-content: center;
+  }
+  .origin-intro {
+    max-width: 52ch;
+  }
+  .timeline {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .moment {
+    position: relative;
+    display: grid;
+    align-content: start;
+    gap: 6px;
+    padding: 16px 14px;
+    min-height: 210px;
+    overflow: hidden;
+    transition: background 300ms;
+  }
+  @media (hover: hover) {
+    .moment:hover {
+      background: #0d0d0d;
+    }
+    .moment:hover .moment-year {
+      color: var(--orange);
+    }
+    .moment:hover :global(.moment-img) {
+      filter: none;
+    }
+  }
+  .moment-year {
+    font-size: var(--step-2);
+    letter-spacing: -0.04em;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+  }
+  .moment h3 {
+    font-size: var(--step-0);
+    letter-spacing: -0.01em;
+    line-height: 1.3;
+    font-weight: 500;
+  }
+  .moment-note {
+    font-size: var(--step--1);
+    line-height: 1.45;
+  }
+  .moment :global(.moment-img) {
+    margin-top: 8px;
+    width: auto;
+    max-width: 100%;
+    max-height: 96px;
+    object-fit: contain;
+    filter: grayscale(1) contrast(1.1) brightness(0.85);
+    transition: filter 400ms var(--ease-out);
+  }
+
+  /* references */
+  .s-refs {
+    align-content: end;
+    padding-top: 40vh;
+  }
+  .refs {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .refs li {
+    display: grid;
+    gap: 4px;
+    padding: 16px;
+  }
+  .ref-name {
+    font-size: var(--step-1);
+    letter-spacing: -0.02em;
+    line-height: 1.15;
+  }
+  .ref-mail {
+    margin-top: 6px;
+    width: fit-content;
+    color: var(--orange);
+    text-transform: none;
+    overflow-wrap: anywhere;
+  }
+
+  /* contact */
+  .s-contact {
+    align-content: end;
+    padding-top: 30vh;
+    padding-bottom: var(--gutter);
+  }
+  .s-contact .panel {
+    width: 100%;
+  }
+  .contact-title {
+    font-size: var(--step-4);
+    letter-spacing: -0.05em;
+  }
+  .big-mail {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3em;
+    width: fit-content;
+    font-size: clamp(1.4rem, 4.6vw, 4rem);
+    letter-spacing: -0.04em;
+    line-height: 1;
+    overflow-wrap: anywhere;
+    transition: color 200ms;
+  }
+  .big-mail svg {
+    width: 0.8em;
+    height: 0.8em;
+    transition: translate 300ms var(--ease-out);
+  }
+  .big-mail:hover {
+    color: var(--orange);
+  }
+  .big-mail:hover svg {
+    translate: 0.15em 0;
+  }
+  .socials {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+  .socials a {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 2px 8px;
+    padding: 14px;
+    min-height: 44px;
+    transition: background 200ms, color 200ms;
+  }
+  .socials a .mono {
+    grid-column: 1;
+  }
+  .socials a svg {
+    grid-row: 1;
+    grid-column: 2;
+    width: 14px;
+  }
+  .socials a:hover {
+    background: var(--orange);
+    color: #000;
+  }
+  .socials a:hover .mono {
+    color: #000;
+  }
+  .foot {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 10px 24px;
+    padding-top: 14px;
+    border-top: 1px solid var(--line);
+  }
+
+  @media (max-width: 1100px) {
+    .skill-grid {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .socials {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+  @media (max-width: 760px) {
+    .s {
+      padding-top: 58vh;
+      align-content: end;
+    }
+    .s-hero {
+      padding-top: calc(var(--bar) + 50vh);
+    }
+    .s-work {
+      padding-top: 60vh;
+      gap: 24px;
+    }
+    .s-origin {
+      padding-top: 60vh;
+    }
+    .panel {
+      padding: 18px;
+    }
+    .row {
+      grid-template-columns: minmax(0, 1fr) 32px;
+      row-gap: 8px;
+    }
+    .row-client,
+    .row-year {
+      display: none;
+    }
+    .row-tags {
+      grid-column: 1;
+      grid-row: 2;
+    }
+    .row-link {
+      grid-column: 2;
+      grid-row: 1;
+    }
+    .row-desc {
+      grid-column: 1 / -1;
+    }
+    summary {
+      grid-template-columns: minmax(0, 1fr) 14px;
+    }
+    .job-when {
+      grid-column: 1;
+      grid-row: 2;
+    }
+    .plus {
+      grid-column: 2;
+      grid-row: 1;
+    }
+    .s-origin {
+      padding-top: 60vh;
+      align-content: end;
+    }
+    .skill-grid,
+    .timeline,
+    .refs {
+      grid-template-columns: 1fr 1fr;
+    }
+    .socials {
+      grid-template-columns: 1fr 1fr;
+    }
+    .facts {
+      grid-template-columns: 1fr;
+    }
+  }
+  @media (max-width: 440px) {
+    .skill-grid,
+    .timeline,
+    .refs {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>
+
+<script>
+  import { stage, stationOf, STATIONS } from "../lib/stage";
+  import { sound } from "../lib/sound";
+
+  const s = stage();
+  const sections = [...document.querySelectorAll<HTMLElement>("[data-key]")];
+
+  // Scroll -> continuous camera key: hold on a station for most of its
+  // section, fly to the next during the last ~60% of a viewport.
+  const update = () => {
+    const vh = window.innerHeight;
+    const center = vh * 0.5;
+    const zone = vh * 0.6;
+    let key = 0;
+    for (let i = 0; i < sections.length; i++) {
+      const r = sections[i].getBoundingClientRect();
+      if (r.top <= center) {
+        const into = (center - (r.bottom - zone)) / zone;
+        key = i + Math.min(1, Math.max(0, into));
+      }
+    }
+    s.key = Math.min(sections.length - 1, key);
+  };
+  update();
+  window.addEventListener("scroll", update, { passive: true });
+  window.addEventListener("resize", update);
+
+  window.addEventListener(
+    "pointermove",
+    (e) => {
+      s.pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
+      s.pointer.y = -((e.clientY / window.innerHeight) * 2 - 1);
+    },
+    { passive: true },
+  );
+
+  // career rows light their node in the world
+  document.querySelectorAll<HTMLElement>("[data-node]").forEach((li) => {
+    const n = Number(li.dataset.node);
+    li.addEventListener("pointerenter", () => (s.hoverNode = n));
+    li.addEventListener("pointerleave", () => (s.hoverNode = -1));
+    li.addEventListener("focusin", () => (s.hoverNode = n));
+    li.addEventListener("focusout", () => (s.hoverNode = -1));
+  });
+
+  // the same details the loft opens, reachable from the page too
+  document.querySelectorAll<HTMLElement>("[data-origin]").forEach((li) => {
+    li.tabIndex = 0;
+    li.setAttribute("role", "button");
+    li.setAttribute("aria-label", `Read more: ${li.querySelector("h3")?.textContent ?? ""}`);
+    const go = () => window.dispatchEvent(new CustomEvent("detail:open", { detail: { kind: "origin", index: Number(li.dataset.origin) } }));
+    li.addEventListener("click", go);
+    li.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        go();
+      }
+    });
+  });
+
+  // interface sounds
+  document.querySelectorAll<HTMLElement>("[data-sfx], .row, .moment").forEach((el) => {
+    el.addEventListener("pointerenter", () => sound.tick());
+  });
+  document.addEventListener("click", (e) => {
+    if ((e.target as HTMLElement).closest("a, button, summary")) sound.click();
+  });
+
+  // HUD readout, scrambled on change
+  const hud = document.querySelector<HTMLElement>(".hud");
+  const hudN = document.getElementById("hud-n");
+  const hudName = document.getElementById("hud-name");
+  const barN = document.getElementById("bar-n");
+  const barName = document.getElementById("bar-name");
+  const glyphs = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/#";
+  let shown = -1;
+  const scramble = (el: HTMLElement, text: string) => {
+    if (s.reduced) {
+      el.textContent = text;
+      return;
+    }
+    let frame = 0;
+    const total = 14;
+    const run = () => {
+      frame++;
+      el.textContent = text
+        .split("")
+        .map((c, i) => (i < (frame / total) * text.length ? c : glyphs[Math.floor(Math.random() * glyphs.length)]))
+        .join("");
+      if (frame < total) requestAnimationFrame(run);
+    };
+    run();
+  };
+  const navLinks = [...document.querySelectorAll<HTMLAnchorElement>("[data-nav]")];
+  const loop = () => {
+    const st = stationOf(s.key);
+    hud?.classList.toggle("is-hidden", s.key < 0.55);
+    if (st !== shown && hudN && hudName) {
+      shown = st;
+      const n = String(st + 1).padStart(2, "0");
+      hudN.textContent = n;
+      scramble(hudName, STATIONS[st]);
+      if (barN && barName) {
+        barN.textContent = n;
+        scramble(barName, STATIONS[st]);
+      }
+    }
+    const idx = Math.round(s.key);
+    const id = sections[idx]?.id;
+    navLinks.forEach((a) => {
+      const on = a.hash === `#${id}` || (id === "toolkit" && a.hash === "#career") || (id === "contact" && a.hash === "#references");
+      a.toggleAttribute("aria-current", on);
+      if (on) a.setAttribute("aria-current", "true");
+    });
+    requestAnimationFrame(loop);
+  };
+  requestAnimationFrame(loop);
+</script>

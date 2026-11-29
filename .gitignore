@@ -1,2 +1,13 @@
 /node_modules
-/build
+/dist
+/.astro
+.impeccable/review/
+.impeccable/live/
+/blender/out/
+*.blend
+*.blend1
+
+# Blender source assets: re-downloadable (blender/fetch_polyhaven.py); the Sketchfab models
+# (Sketchfab Standard license) must not be redistributed as standalone files
+/blender/models/
+/blender/textures/

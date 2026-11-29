@@ -1,0 +1,156 @@
+---
+import { person } from "../data/profile";
+---
+
+<div class="preloader" id="preloader" hidden>
+  <div class="pre-top mono">
+    <span>{person.name}</span>
+    <span class="muted">Profile — {new Date().getFullYear()}</span>
+  </div>
+  <div class="pre-mid">
+    <p class="pre-count" aria-live="polite"><span id="pre-num">000</span><span class="pre-pct">%</span></p>
+    <p class="mono muted" id="pre-status">Loading the world</p>
+  </div>
+  <div class="pre-bottom">
+    <div class="pre-bar" aria-hidden="true"><span id="pre-fill"></span></div>
+    <div class="pre-actions">
+      <button class="btn btn--primary" type="button" data-enter="on" disabled>
+        Enter with sound
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M4 10v4h4l5 4V6L8 10z M16 9.5a3.5 3.5 0 0 1 0 5 M18.5 7a7 7 0 0 1 0 10" /></svg>
+      </button>
+      <button class="btn" type="button" data-enter="off" disabled>
+        Enter silently
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M4 10v4h4l5 4V6L8 10z M16 10l4 4 M20 10l-4 4" /></svg>
+      </button>
+    </div>
+    <p class="mono muted pre-note">Best with headphones. You can switch sound any time.</p>
+  </div>
+</div>
+
+<style>
+  .preloader {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    display: grid;
+    grid-template-rows: auto 1fr auto;
+    padding: var(--gutter);
+    background: #000;
+    clip-path: inset(0 0 0 0);
+    transition: clip-path 900ms var(--ease-out);
+  }
+  .preloader.is-out {
+    clip-path: inset(0 0 100% 0);
+    pointer-events: none;
+  }
+  .pre-top {
+    display: flex;
+    justify-content: space-between;
+  }
+  .pre-mid {
+    align-self: center;
+    display: grid;
+    gap: 10px;
+  }
+  .pre-count {
+    font-size: clamp(5rem, 22vw, 16rem);
+    font-weight: 500;
+    letter-spacing: -0.06em;
+    line-height: 0.85;
+    font-variant-numeric: tabular-nums;
+  }
+  .pre-pct {
+    color: var(--orange);
+    font-size: 0.4em;
+    vertical-align: top;
+    margin-left: 0.08em;
+  }
+  .pre-bottom {
+    display: grid;
+    gap: 18px;
+  }
+  .pre-bar {
+    height: 1px;
+    background: var(--line);
+  }
+  .pre-bar span {
+    display: block;
+    height: 100%;
+    width: 0;
+    background: var(--orange);
+    transition: width 300ms linear;
+  }
+  .pre-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .pre-actions .btn {
+    min-width: 220px;
+  }
+  .btn:disabled {
+    opacity: 0.35;
+    cursor: progress;
+  }
+</style>
+
+<script>
+  import { sound } from "../lib/sound";
+
+  const el = document.getElementById("preloader")!;
+  const main = document.getElementById("main");
+  const num = document.getElementById("pre-num")!;
+  const fill = document.getElementById("pre-fill")!;
+  const status = document.getElementById("pre-status")!;
+  const buttons = [...el.querySelectorAll<HTMLButtonElement>("[data-enter]")];
+
+  el.hidden = false;
+  document.body.classList.add("is-locked");
+  main?.setAttribute("inert", "");
+
+  let shown = 0;
+  let target = 0;
+  let ready = false;
+  const tick = () => {
+    shown += (target - shown) * 0.12;
+    if (target - shown < 0.5) shown = target;
+    num.textContent = String(Math.round(shown)).padStart(3, "0");
+    fill.style.width = `${shown}%`;
+    if (shown < 100 || !ready) requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+
+  const enable = () => {
+    if (ready) return;
+    ready = true;
+    target = 100;
+    status.textContent = "Ready";
+    buttons.forEach((b) => (b.disabled = false));
+    // reduced motion: silence is the default; otherwise honour the last choice
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let lastOff = false;
+    try {
+      lastOff = localStorage.getItem("sk-sound") === "off";
+    } catch {
+      /* storage blocked */
+    }
+    buttons[reduced || lastOff ? 1 : 0].focus({ preventScroll: true });
+  };
+  window.addEventListener("world:progress", (e) => {
+    target = Math.max(target, Math.min(99, (e as CustomEvent<number>).detail));
+  });
+  window.addEventListener("world:ready", enable);
+  // never trap a visitor behind a slow network
+  setTimeout(enable, 9000);
+
+  buttons.forEach((b) =>
+    b.addEventListener("click", () => {
+      sound.set(b.dataset.enter === "on");
+      el.classList.add("is-out");
+      document.body.classList.remove("is-locked");
+      main?.removeAttribute("inert");
+      window.dispatchEvent(new Event("world:entered"));
+      setTimeout(() => (el.hidden = true), 950);
+    }),
+  );
+</script>

@@ -1,0 +1,62 @@
+---
+import "../styles/global.css";
+import { person, links } from "../data/profile";
+
+interface Props {
+  title: string;
+  description: string;
+}
+const { title, description } = Astro.props;
+const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
+const canonical = new URL(base, Astro.site).href;
+const ogImage = new URL(`${base}og.png`, Astro.site).href;
+
+const jsonLd = {
+  "@context": "https://schema.org",
+  "@type": "Person",
+  name: person.name,
+  jobTitle: `${person.title}, ${person.focus}`,
+  url: canonical,
+  email: `mailto:${person.email}`,
+  address: { "@type": "PostalAddress", addressLocality: "Sarajevo", addressCountry: "BA" },
+  worksFor: { "@type": "Organization", name: person.current.company },
+  alumniOf: { "@type": "CollegeOrUniversity", name: "University of Sarajevo" },
+  sameAs: links.map((l) => l.href),
+};
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonical} />
+    <meta name="theme-color" content="#000000" />
+    <link rel="icon" href={`${base}favicon.svg`} type="image/svg+xml" />
+    <link rel="icon" href={`${base}favicon.ico`} sizes="any" />
+    <link rel="apple-touch-icon" href={`${base}apple-touch-icon.png`} />
+    <link rel="sitemap" href={`${base}sitemap-index.xml`} />
+
+    <meta property="og:type" content="profile" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonical} />
+    <meta property="og:image" content={ogImage} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="profile:first_name" content={person.first} />
+    <meta property="profile:last_name" content={person.last} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:site" content="@SKaDiZZ" />
+    <meta name="twitter:image" content={ogImage} />
+
+    <link rel="preload" href={`${base}models/samir.glb`} as="fetch" type="model/gltf-binary" crossorigin="anonymous" fetchpriority="low" />
+    <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
+  </head>
+  <body>
+    <a class="skip btn btn--primary" href="#main">Skip to content</a>
+    <slot />
+  </body>
+</html>

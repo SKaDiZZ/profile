@@ -1,0 +1,33 @@
+---
+---
+
+<div class="hud mono" aria-hidden="true">
+  <span class="hud-index"><span class="accent" id="hud-n">01</span>/06</span>
+  <span id="hud-name">Reading corner</span>
+  <span class="muted hud-coords">43.8563° N · 18.4131° E</span>
+</div>
+
+<style>
+  .hud {
+    position: fixed;
+    right: var(--gutter);
+    bottom: 18px;
+    z-index: 40;
+    display: flex;
+    gap: 14px;
+    align-items: center;
+    pointer-events: none;
+    padding: 6px 10px;
+    background: rgb(0 0 0 / 0.6);
+    border: 1px solid var(--line);
+    transition: opacity 400ms var(--ease-out);
+  }
+  .hud.is-hidden {
+    opacity: 0;
+  }
+  @media (max-width: 860px) {
+    .hud {
+      display: none;
+    }
+  }
+</style>
