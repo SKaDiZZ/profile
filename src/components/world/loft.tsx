@@ -150,7 +150,7 @@ function frameTexture(card: FrameCard, aspect: number, onLoad: () => void) {
 
 const tagOf = (o: THREE.Object3D | null): string | null => {
   for (let n: THREE.Object3D | null = o; n; n = n.parent) {
-    if (/^(PRJ_|PIC_|STEP_|LOGO_)/.test(n.name)) return n.name;
+    if (/^(PRJ_|PIC_|STEP_|LOGO_|JUKE_)/.test(n.name)) return n.name;
   }
   return null;
 };
@@ -171,6 +171,7 @@ export function Loft({ src, frames, logos, labels }: LoftProps) {
       return f ? `Read · ${f.year} ${f.title}` : "Read more";
     }
     if (kind === "PRJ") return `Open · ${labels[tag] ?? "project"}`;
+    if (kind === "JUKE") return "Play · Jukebox";
     return `Career · ${labels[tag] ?? "role"}`;
   };
 
@@ -181,6 +182,7 @@ export function Loft({ src, frames, logos, labels }: LoftProps) {
     const steps: { tread: THREE.Mesh; led?: THREE.Mesh }[] = [];
     const pickables = new Map<string, THREE.Mesh[]>();
     const leds: THREE.Mesh[] = [];
+    const jukeTubes: THREE.Mesh[] = [];
     const code = codeScreen();
 
     scene.traverse((o) => {
@@ -201,6 +203,7 @@ export function Loft({ src, frames, logos, labels }: LoftProps) {
         const c = mat.name === "GLOW_bulb" ? BULB_GLOW : mat.name === "GLOW_orange" ? GLOW : WARM_GLOW;
         m.material = new THREE.MeshBasicMaterial({ color: c.clone(), toneMapped: false });
         if (name.startsWith("GLOW_step_")) leds.push(m);
+        if (name.startsWith("GLOW_juke_")) jukeTubes.push(m);
       }
       const tag = tagOf(m);
       if (tag) {
@@ -267,7 +270,7 @@ export function Loft({ src, frames, logos, labels }: LoftProps) {
       if (o.name.startsWith("ANCHOR_")) loftAnchors.set(o.name.slice(7), o.getWorldPosition(new THREE.Vector3()));
     });
     window.dispatchEvent(new Event("loft:ready"));
-    return { screens, steps, pickables, leds, code, logoMeshes };
+    return { screens, steps, pickables, leds, code, logoMeshes, jukeTubes };
   }, [scene, gl, frames, logos]);
 
   // brighten whatever the pointer is over
@@ -318,7 +321,9 @@ export function Loft({ src, frames, logos, labels }: LoftProps) {
     window.dispatchEvent(
       new CustomEvent("detail:open", {
         detail:
-          kind === "PRJ"
+          kind === "JUKE"
+            ? { kind: "jukebox" }
+            : kind === "PRJ"
             ? { kind: "project", id }
             : kind === "PIC"
               ? { kind: "origin", index: Number(id) }
@@ -339,6 +344,17 @@ export function Loft({ src, frames, logos, labels }: LoftProps) {
       last.current = clock.elapsedTime;
       parts.code.draw(s.reduced ? 0 : clock.elapsedTime);
     }
+    // jukebox neon breathes with the music (and idles softly when it's quiet)
+    const lvl = sound.level();
+    const pulse = s.reduced ? 1 : 0.75 + lvl * 1.6 + (lvl ? 0 : 0.08 * Math.sin(clock.elapsedTime * 1.6));
+    parts.jukeTubes.forEach((m, i) => {
+      const mat = m.material as THREE.MeshBasicMaterial;
+      if (!mat.userData.base) mat.userData.base = mat.color.clone();
+      const k = mat.userData.k ?? 1;
+      const next = k + (pulse * (i % 2 ? 1.1 : 1) - k) * Math.min(1, dt * 12);
+      mat.userData.k = next;
+      mat.color.copy(mat.userData.base).multiplyScalar(next);
+    });
     // stair LEDs: the hovered career role burns brighter
     parts.steps.forEach(({ tread, led }, i) => {
       const lit = s.hoverNode === i;

@@ -120,6 +120,79 @@ const data = {
     flex-wrap: wrap;
     gap: 4px;
   }
+  .detail-body :global(.tracks) {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: grid;
+    border-top: 1px solid var(--line);
+  }
+  .detail-body :global(.tracks li) {
+    padding: 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .detail-body :global(.tracks li::before) {
+    display: none;
+  }
+  .detail-body :global(.track) {
+    display: grid;
+    grid-template-columns: 28px 1fr 18px;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    min-height: 52px;
+    padding: 10px 4px 4px;
+    border: 0;
+    background: none;
+    color: var(--fg);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+  .detail-body :global(.track:hover .track-title),
+  .detail-body :global(.track.is-playing .track-title) {
+    color: var(--orange);
+  }
+  .detail-body :global(.track-main) {
+    display: grid;
+    gap: 2px;
+  }
+  .detail-body :global(.track-title) {
+    font-size: var(--step-0);
+    letter-spacing: -0.01em;
+    transition: color 200ms;
+  }
+  .detail-body :global(.track-credit) {
+    padding: 0 4px 10px 44px;
+  }
+  .detail-body :global(.eq) {
+    display: inline-flex;
+    align-items: end;
+    gap: 2px;
+    height: 12px;
+    opacity: 0;
+  }
+  .detail-body :global(.eq i) {
+    width: 2px;
+    height: 3px;
+    background: var(--orange);
+  }
+  .detail-body :global(.track.is-playing .eq) {
+    opacity: 1;
+  }
+  .detail-body :global(.track.is-playing .eq i) {
+    animation: eqd 800ms ease-in-out infinite alternate;
+  }
+  .detail-body :global(.track.is-playing .eq i:nth-child(2)) {
+    animation-delay: -250ms;
+  }
+  .detail-body :global(.track.is-playing .eq i:nth-child(3)) {
+    animation-delay: -500ms;
+  }
+  @keyframes eqd {
+    from { height: 3px; }
+    to { height: 12px; }
+  }
   .detail-body :global(.d-nav) {
     display: flex;
     justify-content: space-between;
@@ -130,12 +203,12 @@ const data = {
 </style>
 
 <script>
-  import { sound } from "../lib/sound";
+  import { sound, TRACKS } from "../lib/sound";
 
   type Project = { id: string; name: string; nameBs: string; client: string; years: string; role: string; summary: string; points: string[]; stack: string[]; url?: string };
   type Moment = { year: string; title: string; titleBs: string; note?: string; image?: string; alt?: string };
   type Job = { company: string; role: string; type: string; place: string; start: string; end: string; points: string[] };
-  type Open = { kind: "project"; id: string } | { kind: "origin"; index: number } | { kind: "career"; index: number };
+  type Open = { kind: "project"; id: string } | { kind: "origin"; index: number } | { kind: "career"; index: number } | { kind: "jukebox" };
 
   const data = JSON.parse(document.getElementById("detail-data")!.textContent!) as {
     projects: Record<string, Project>;
@@ -155,8 +228,36 @@ const data = {
   const nav = (i: number, n: number) =>
     `<div class="d-nav"><button class="btn" type="button" data-step="-1" ${i <= 0 ? "disabled" : ""}>Previous</button><button class="btn" type="button" data-step="1" ${i >= n - 1 ? "disabled" : ""}>Next</button></div>`;
 
+  const jukebox = () => {
+    const now = sound.track;
+    const rows = TRACKS.map(
+      (t, i) => `
+        <li>
+          <button class="track${i === now && sound.enabled ? " is-playing" : ""}" type="button" data-track="${i}" aria-pressed="${i === now && sound.enabled}">
+            <span class="mono track-no">${String(i + 1).padStart(2, "0")}</span>
+            <span class="track-main"><span class="track-title">${esc(t.title)}</span><span class="mono muted">${esc(t.mood)}</span></span>
+            <span class="eq" aria-hidden="true"><i></i><i></i><i></i></span>
+          </button>
+          <p class="mono muted track-credit"><a class="link" href="${esc(t.source)}" target="_blank" rel="noopener">${esc(t.artist)}</a> · <a class="link" href="${esc(t.licenseUrl)}" target="_blank" rel="noopener">${esc(t.license)}</a></p>
+        </li>`,
+    ).join("");
+    return `
+      <h2 id="detail-title">Jukebox</h2>
+      <p class="d-lead">Pick the background music for the loft.</p>
+      <ol class="tracks">${rows}</ol>
+      <div class="d-nav">
+        <button class="btn" type="button" data-juke="off" ${sound.enabled ? "" : "disabled"}>Stop the music</button>
+        <span class="mono muted">${sound.enabled ? "Playing" : "Sound is off: pick a track to start"}</span>
+      </div>`;
+  };
+
   const render = (o: Open) => {
     current = o;
+    if (o.kind === "jukebox") {
+      kicker.textContent = "Jukebox · next to the desk";
+      body.innerHTML = jukebox();
+      return true;
+    }
     if (o.kind === "project") {
       const p = data.projects[o.id];
       if (!p) return false;
@@ -207,13 +308,30 @@ const data = {
   };
 
   window.addEventListener("detail:open", (e) => open((e as CustomEvent<Open>).detail));
+  // keep the jukebox panel in sync if sound is toggled from the top bar
+  sound.onChange(() => {
+    if (current?.kind === "jukebox" && !el.hidden) render(current);
+  });
   close.addEventListener("click", hide);
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape") hide();
   });
-  body.addEventListener("click", (e) => {
+  body.addEventListener("click", async (e) => {
+    const tb = (e.target as HTMLElement).closest<HTMLButtonElement>("[data-track]");
+    if (tb) {
+      await sound.setTrack(Number(tb.dataset.track));
+      sound.click();
+      if (current?.kind === "jukebox") render(current);
+      body.querySelector<HTMLButtonElement>(`[data-track="${tb.dataset.track}"]`)?.focus();
+      return;
+    }
+    if ((e.target as HTMLElement).closest("[data-juke='off']")) {
+      await sound.set(false);
+      if (current?.kind === "jukebox") render(current);
+      return;
+    }
     const b = (e.target as HTMLElement).closest<HTMLButtonElement>("[data-step]");
-    if (!b || !current || current.kind === "project") return;
+    if (!b || !current || current.kind === "project" || current.kind === "jukebox") return;
     sound.click();
     open({ ...current, index: current.index + Number(b.dataset.step) });
   });

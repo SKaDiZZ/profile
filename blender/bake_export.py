@@ -79,7 +79,8 @@ def consolidate():
     join([o for o in objects_in("PROPS") if o.name.startswith(("car_", "PRJ_roarington"))], "PRJ_roarington")
     join([o for o in objects_in("PROPS") if o.name.startswith("PRJ_insurance")], "PRJ_insurance")
     join([o for o in objects_in("PROPS") if o.name.startswith("PRJ_weown")], "PRJ_weown")
-    rest = [o for o in objects_in("PROPS") if not o.name.startswith("PRJ_")]
+    join([o for o in objects_in("PROPS") if o.name.startswith("JUKE_")], "JUKE_box")
+    rest = [o for o in objects_in("PROPS") if not o.name.startswith(("PRJ_", "JUKE_"))]
     join(rest, "PROPS_decor")
 
 

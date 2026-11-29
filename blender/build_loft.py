@@ -526,6 +526,59 @@ def book_row(name, x0, x1, y, z, seed=0, group="PROPS", stack=True):
     return link(o, group)
 
 
+def jukebox(cx, cy, G):
+    """A 50s-style jukebox: lacquered cabinet with an arched top, neon tubes round the arch and down
+    the sides, a porthole record window with chrome ring, chrome-barred speaker grille, button strip.
+    Cabinet parts are JUKE_* (baked, clickable); the tubes are GLOW_juke_* so the site can pulse them."""
+    g = "PROPS"
+    wood = mat_tex("PROPS_juke_wood", "oak_wood_planks", scale=2.5, tint=(0.6, 0.28, 0.13), rough=0.3)
+    chrome = mat_color("PROPS_juke_chrome", (0.85, 0.85, 0.88), rough=0.12, metal=1.0)
+    grille = mat_color("PROPS_juke_grille", (0.05, 0.04, 0.035), rough=0.9)
+    glass = mat_color("PROPS_juke_glass", (0.06, 0.05, 0.05), rough=0.05)
+    cream = mat_color("PROPS_juke_cream", (0.9, 0.84, 0.72), rough=0.5)
+    wj, dj, hb = 0.86, 0.56, 0.95
+    r = wj / 2
+    front = cy - dj / 2
+    box("JUKE_plinth", (wj + 0.05, dj + 0.05, 0.06), (cx, cy, 0.03), chrome, g, bevel=0.01)
+    box("JUKE_body", (wj, dj, hb), (cx, cy, 0.06 + hb / 2), wood, g, bevel=0.03)
+    cyl("JUKE_arch", r, dj, (cx, cy, 0.06 + hb), wood, g, verts=64, rot=(math.pi / 2, 0, 0))
+    top = 0.06 + hb
+    # porthole record window with a chrome ring and a record behind the glass
+    cyl("JUKE_window", 0.27, 0.02, (cx, front - 0.005, top - 0.02), glass, g, verts=48, rot=(math.pi / 2, 0, 0))
+    cyl("JUKE_record", 0.16, 0.005, (cx, front - 0.017, top - 0.02), grille, g, verts=40, rot=(math.pi / 2, 0, 0))
+    cyl("JUKE_label", 0.05, 0.006, (cx, front - 0.02, top - 0.02), cream, g, verts=24, rot=(math.pi / 2, 0, 0))
+
+    def ring(name, radius, minor, z, mat, group, half=False):
+        bpy.ops.mesh.primitive_torus_add(major_radius=radius, minor_radius=minor, major_segments=64, minor_segments=10,
+                                         location=(cx, front - 0.012, z), rotation=(math.pi / 2, 0, 0))
+        o = bpy.context.active_object
+        o.name = name
+        bpy.ops.object.transform_apply(location=False, rotation=True, scale=False)
+        if half:  # keep only the arch above the cabinet line
+            bm = bmesh.new()
+            bm.from_mesh(o.data)
+            bmesh.ops.delete(bm, geom=[v for v in bm.verts if v.co.z < -0.001], context="VERTS")
+            bm.to_mesh(o.data)
+            bm.free()
+        o.data.materials.append(mat)
+        bpy.ops.object.shade_smooth()
+        return link(o, group)
+
+    ring("JUKE_window_ring", 0.28, 0.012, top - 0.02, chrome, g)
+    ring("GLOW_juke_0", r - 0.02, 0.022, top, G["orange"], "GLOW", half=True)
+    ring("GLOW_juke_1", r - 0.09, 0.016, top, G["led"], "GLOW", half=True)
+    for i, sx in enumerate((-1, 1)):  # side tubes
+        cyl(f"GLOW_juke_{2 + i}", 0.02, hb - 0.12, (cx + sx * (r - 0.02), front - 0.012, 0.06 + hb / 2), G["orange"], "GLOW", verts=12)
+    # button strip and speaker grille with chrome bars
+    box("JUKE_buttons", (0.6, 0.03, 0.07), (cx, front - 0.012, 0.64), cream, g, bevel=0.01)
+    for i in range(8):
+        cyl(f"JUKE_button_{i}", 0.012, 0.02, (cx - 0.245 + i * 0.07, front - 0.03, 0.64), chrome, g, verts=10, rot=(math.pi / 2, 0, 0))
+    box("JUKE_grille", (0.62, 0.02, 0.4), (cx, front - 0.008, 0.36), grille, g, bevel=0.02)
+    for i in range(7):
+        box(f"JUKE_bar_{i}", (0.6, 0.012, 0.012), (cx, front - 0.02, 0.2 + i * 0.054), chrome, g, bevel=0)
+    point("L_jukebox", (cx, front - 0.45, 1.0), 45, (1.0, 0.45, 0.18), radius=0.25)
+
+
 def ph(asset):
     return os.path.join(MODELS, "ph", asset, f"{asset}.gltf")
 
@@ -695,7 +748,7 @@ def build():
     scr = import_model(ws, "SCREEN_0", "GLOW", None, scale=1.0, offset=ws_off, keep_mat=["Screen_Final"])
     scr.data.materials.clear()
     scr.data.materials.append(G["screen"])
-    import_model(ph("steel_frame_shelves_03"), "desk_shelves", "FURN", (4.4, y1 - 0.4, 0), size=2.1, decimate=0.4)
+    jukebox(4.35, y1 - 0.42, G)
     import_model(ph("potted_plant_04"), "desk_plant", "PROPS", (2.35, y1 - 0.45, 0.76), size=0.3, decimate=0.25)
     box("GLOW_pc_strip", (0.012, 0.3, 0.01), (1.72, y1 - 0.25, 0.9), G["orange"], "GLOW", bevel=0)
     spot("L_desk", (1.2, y1 - 1.0, MEZ_Z - 0.4), (1.2, y1 - 0.5, 0.8), 140, angle=90, radius=0.2)
@@ -814,7 +867,7 @@ def build():
     empty("ANCHOR_city", (-20, 0, 0))
     keys = [
         ((0.7, -6.4, 1.65), (0.9, 0.2, 1.45)),    # 0 hero: the loft, Samir by the sofa
-        ((0.1, 0.5, 1.8), (1.2, 3.7, 1.05)),      # 1 about: the desk under the mezzanine
+        ((0.4, -0.1, 1.85), (2.5, 3.7, 1.0)),     # 1 about: the desk and the jukebox under the mezzanine
         ((-1.2, -0.9, 1.7), (-4.6, 4.0, 1.5)),    # 2 work: shelf wall
         ((-0.2, -6.6, 3.0), (6.0, -3.4, 2.7)),    # 3 career: stair + logo wall on the left of frame
         ((3.4, -3.6, 5.1), (-1.6, 1.6, 0.6)),     # 4 toolkit: over the whole loft from up front
