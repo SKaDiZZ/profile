@@ -10,6 +10,7 @@ import { Loft, loftAnchors, loftKeys, type FrameCard, type LogoCard } from "./wo
 import { radialTexture, smooth } from "./world/util";
 import { HoverBox, type HoverTarget } from "./world/hover";
 import { IntroLines, RevealEffect } from "./world/reveal";
+import { WallClock } from "./world/clock";
 
 /* ------------------------------------------------------------------ camera */
 
@@ -417,6 +418,7 @@ function WorldCanvas({ avatar, loft, frames, logos, labels }: WorldProps) {
         <Loft src={loft} frames={frames} logos={logos} labels={labels} />
         <Avatar src={avatar} />
         <LiveProps />
+        <WallClock />
       </Suspense>
       <EffectComposer multisampling={mobile ? 0 : 4}>
         <Bloom mipmapBlur luminanceThreshold={1} luminanceSmoothing={0.2} intensity={mobile ? 0.7 : 0.95} radius={0.7} />
