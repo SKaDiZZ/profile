@@ -7,7 +7,7 @@ beetle.glb ("Stylized Car" by Split Studios)."""
 import json, os, sys, urllib.request
 
 ASSETS = sys.argv[1:] or [
-    "sofa_02", "Ottoman_01", "industrial_coffee_table", "mid_century_lounge_chair", "throw_pillows_01",
+    "sofa_02", "Ottoman_01", "modern_coffee_table_01", "mid_century_lounge_chair", "throw_pillows_01",
     "hanging_industrial_lamp", "steel_frame_shelves_03", "potted_plant_02", "potted_plant_04",
     "book_encyclopedia_set_01",
 ]

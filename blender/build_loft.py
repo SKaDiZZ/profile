@@ -344,6 +344,7 @@ def import_model(path, name, group, loc, rot_z=0.0, size=None, height=None, scal
     dims = obj.dimensions
     k = scale or (size / max(dims.x, dims.y, dims.z) if size else (height / dims.z if height else 1.0))
     obj.scale = (k, k, k)
+    obj.rotation_mode = "XYZ"  # the glTF importer leaves objects in quaternion mode, which ignores rotation_euler
     obj.rotation_euler = (0, 0, rot_z)
     bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
     if offset is not None:
@@ -713,15 +714,16 @@ def build():
 
     # --- living: rug, chesterfield, coffee table, ottoman, pillows, lounge chair, floor lamp, plants
     box("rug", (3.6, 2.6, 0.012), (0.3, -1.0, 0.006), F["rug"], "FURN", bevel=0.003)
-    sofa = import_model(ph("sofa_02"), "sofa", "FURN", (0.3, -0.05, 0), rot_z=math.pi, size=2.3)
+    sofa = import_model(ph("sofa_02"), "sofa", "FURN", (0.3, -0.05, 0), size=2.3)
     recolor_leather(sofa)
-    import_model(ph("throw_pillows_01"), "pillows", "FURN", (0.3, 0.05, 0.42), rot_z=math.pi, size=1.2, decimate=0.4)
-    import_model(ph("industrial_coffee_table"), "coffee_table", "FURN", (0.3, -1.35, 0), size=0.95, decimate=0.12)
-    ottoman = import_model(ph("Ottoman_01"), "ottoman", "FURN", (-1.25, -1.9, 0), rot_z=0.3, size=0.75)
+    import_model(ph("throw_pillows_01"), "pillows", "FURN", (0.3, 0.05, 0.42), size=1.2, decimate=0.4)
+    # modern coffee table at its real size (1.2 x 0.6 m, 0.39 m high: just under the sofa seat)
+    import_model(ph("modern_coffee_table_01"), "coffee_table", "FURN", (0.3, -1.3, 0), rot_z=math.pi / 2, scale=1.0)
+    ottoman = import_model(ph("Ottoman_01"), "ottoman", "FURN", (-1.25, -1.9, 0), size=0.75)
     recolor_leather(ottoman, color=(0.36, 0.2, 0.12), lift=7.0)
-    import_model(ph("mid_century_lounge_chair"), "lounge_chair", "FURN", (-2.3, -0.7, 0), rot_z=-2.4, size=1.1)
-    import_model(ph("potted_plant_02"), "plant_big", "FURN", (-3.2, -0.1, 0), rot_z=0.6, size=1.35, decimate=0.08)
-    import_model(ph("potted_plant_02"), "plant_stairs", "FURN", (4.2, -3.2, 0), rot_z=2.0, size=1.15, decimate=0.08)
+    import_model(ph("mid_century_lounge_chair"), "lounge_chair", "FURN", (-2.3, -0.7, 0), size=1.1)
+    import_model(ph("potted_plant_02"), "plant_big", "FURN", (-3.2, -0.1, 0), size=1.35, decimate=0.08)
+    import_model(ph("potted_plant_02"), "plant_stairs", "FURN", (4.2, -3.2, 0), size=1.15, decimate=0.08)
     # tall floor lamp by the lounge chair
     lx, ly = -2.95, -1.6
     cyl("lamp_base", 0.17, 0.03, (lx, ly, 0.015), F["metal"], "FURN")
@@ -779,10 +781,10 @@ def build():
     book_row("books_eye_0", x - cw / 2 + 0.08, x + cw / 2 - 0.08, y + 0.03, z, seed=21)
     x, y, z = cubby(1, 2)
     book_row("books_eye_1", x - cw / 2 + 0.08, x + 0.1, y + 0.03, z, seed=27, stack=False)
-    import_model(ph("potted_plant_04"), "succulent_eye", "PROPS", (x + 0.32, y, z), rot_z=2.0, size=0.26, decimate=0.1)
+    import_model(ph("potted_plant_04"), "succulent_eye", "PROPS", (x + 0.32, y, z), size=0.26, decimate=0.1)
     x, y, z = cubby(2, 2)
     beetle = os.path.join(MODELS, "beetle.glb")
-    car_obj = import_model(beetle, "PRJ_roarington", "PROPS", (x, y, z), rot_z=math.radians(-20), size=0.78, drop=["Ground"])
+    car_obj = import_model(beetle, "PRJ_roarington", "PROPS", (x, y, z), size=0.78, drop=["Ground"])
     repaint_unlit(car_obj, beetle)
     x, y, z = cubby(3, 2)
     for i in range(3):  # WeOwn: a chain of blocks
@@ -800,7 +802,7 @@ def build():
                 for i in range(3):
                     box(f"sleeve_{c}_{r}_{i}", (0.31, 0.01, 0.31), (x - 0.38 + i * 0.03, y + 0.1 - i * 0.03, z + 0.155), P["sleeve"][i], "PROPS", bevel=0.002, rot=(math.radians(-8), 0, 0))
             else:
-                import_model(ph("potted_plant_04"), f"succulent_{c}_{r}", "PROPS", (x - 0.2, y, z), rot_z=c, size=0.26, decimate=0.1)
+                import_model(ph("potted_plant_04"), f"succulent_{c}_{r}", "PROPS", (x - 0.2, y, z), size=0.26, decimate=0.1)
                 sphere(f"orb_{c}_{r}", 0.06, (x + 0.25, y, z + 0.06), P["chrome"], "PROPS")
 
     # --- mezzanine: a low platform bed under the gallery wall
@@ -833,7 +835,7 @@ def build():
         point(f"L_bedlamp_{i}", (nx, y1 - 0.26, fz + 0.8), 35, WARM, radius=0.08)
     book_row("books_nightstand", bx + bw / 2 + 0.18, bx + bw / 2 + 0.52, y1 - 0.18, fz + 0.5, seed=11, group="FURN", stack=False)
     box("mezz_rug", (2.8, 2.0, 0.012), (bx, by - 0.5, fz + 0.006), F["rug"], "FURN", bevel=0.003)
-    import_model(ph("potted_plant_02"), "plant_mezz", "FURN", (5.55, 3.5, fz), rot_z=1.2, size=1.0, decimate=0.08)
+    import_model(ph("potted_plant_02"), "plant_mezz", "FURN", (5.55, 3.5, fz), size=1.0, decimate=0.08)
 
     # --- gallery above the headboard: two neat rows, alternating portrait / landscape, even gaps
     gap = 0.14
