@@ -32,12 +32,9 @@ function CameraRig() {
     const s = stage();
     if (s.focus) {
       // flying to (or parked at) something up close, e.g. the TV
+      // held still: up close the pointer is for aiming and clicking, not for parallax
       tp.set(...s.focus.p);
       tl.set(...s.focus.l);
-      if (!s.reduced) {
-        tp.x += s.pointer.x * 0.02;
-        tp.y += s.pointer.y * 0.015;
-      }
       const d = s.reduced ? 1 : 1 - Math.exp(-dt * 3.2);
       pos.current.lerp(tp, d);
       look.current.lerp(tl, d);

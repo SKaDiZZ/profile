@@ -8,7 +8,9 @@ import { ORANGE } from "./util";
 
 /**
  * Darts, for fun. A regulation board on the back wall right of the jukebox (bull at 1.73 m). Click it and
- * the camera steps up to the line; aim with the pointer (the hand sways a little), click or tap to throw.
+ * the camera steps up to the line, with the next dart in your hand. Point at the target, press, pull back and
+ * flick up to throw: the flick's speed is the power (soft lands low or falls short, hard flies high) and any
+ * sideways motion pulls it off line; the hand sways a little too. Space throws a clean dart (keyboard).
  * Real scoring (20-1-18 order, doubles, trebles, 25, bull), three darts a round, best round kept in this
  * browser. Darts that miss the board bounce off the wall and drop. Esc, the back button or a scroll ends
  * the game. Reduced motion: no sway, no flight, darts land straight away.
@@ -24,6 +26,7 @@ const SECTORS = [20, 1, 18, 4, 13, 6, 10, 15, 2, 17, 3, 19, 7, 16, 8, 11, 14, 9,
 const R_BULL = 6.35, R_25 = 15.9, R_T0 = 99, R_T1 = 107, R_D0 = 162, R_D1 = 170;
 const BEST_KEY = "sk-darts-best";
 const DARTS_PER_ROUND = 3;
+const IDEAL_FLICK = 2.4; // upward release speed (viewport heights per second) that lands where you aimed
 
 type Hit = { label: string; points: number; onBoard: boolean };
 
@@ -149,7 +152,10 @@ function makeDart(flight: THREE.Material) {
 
 type Dart = {
   obj: THREE.Group;
-  state: "rack" | "flying" | "stuck" | "falling" | "gone";
+  state: "rack" | "held" | "flying" | "stuck" | "falling" | "gone";
+  power: number;
+  short: boolean;
+  snap: boolean; // just picked up: appear in the hand, don't slide there
   t: number;
   from: THREE.Vector3;
   to: THREE.Vector3;
@@ -171,7 +177,7 @@ function makeHud(onBack: () => void) {
         <span>Round <b class="darts-round">0</b></span>
         <span>Best <b class="darts-best">0</b></span>
       </p>
-      <p class="darts-hint mono muted">Move to aim · click to throw</p>
+      <p class="darts-hint mono muted">Point · press, pull back, flick up to throw</p>
       <button type="button" class="btn darts-back"><span aria-hidden="true">←</span> Back to the loft <span class="screen-key" aria-hidden="true">Esc</span></button>
     </div>`;
   document.body.appendChild(root);
@@ -245,6 +251,9 @@ export function Darts() {
       [0, 1, 2].map((i) => ({
         obj: makeDart(flightMats[i]),
         state: "rack" as const,
+        power: 1,
+        short: false,
+        snap: false,
         t: 0,
         from: new THREE.Vector3(),
         to: new THREE.Vector3(),
@@ -273,6 +282,13 @@ export function Darts() {
     roundEndAt: -1,
     hud: null as ReturnType<typeof makeHud> | null,
     calloutUntil: 0,
+    // the throwing gesture
+    pressing: false,
+    press: { x: 0, y: 0 },
+    samples: [] as { x: number; y: number; t: number }[],
+    pull: 0,
+    locked: new THREE.Vector3(),
+    reloadAt: -1,
   });
 
   const hitBox = useMemo(
@@ -307,8 +323,8 @@ export function Darts() {
     const fill = 0.4; // board height as a share of the view: room to see the wall round it
     const dia = BOARD_R * 2;
     const d = Math.max(dia / fill / (2 * t), dia / 0.62 / (2 * t * cam.aspect));
-    // a little left of and above the line, so stuck darts show their length instead of pointing at you
-    return { p: [CENTER.x - d * 0.26, CENTER.y + d * 0.12, FACE_Z + d], l: [CENTER.x + 0.02, CENTER.y - 0.01, FACE_Z] };
+    // square on to the board at bull height, looking straight at the bull
+    return { p: [CENTER.x, CENTER.y, FACE_Z + d], l: [CENTER.x, CENTER.y, FACE_Z] };
   };
 
   const updateHud = () => {
@@ -330,36 +346,46 @@ export function Darts() {
     game.current.calloutUntil = performance.now() + ms;
   };
 
-  const throwDart = () => {
+  /** Throw the dart in hand. power 1 lands on the aim; under it lands low (or short), over it high. */
+  const throwDart = (power = 1, side = 0) => {
     const g = game.current;
-    if (g.thrown >= DARTS_PER_ROUND || g.roundEndAt > 0) return;
     const d = darts[g.thrown];
+    if (!d || d.state !== "held" || g.roundEndAt > 0) return;
     g.thrown++;
-    // where it's going: the swaying aim, plus a little release spread
+    const aim = g.pressing ? g.locked : g.aim;
     const spread = reduced ? 0.004 : 0.007;
-    d.to.set(g.aim.x + g.sway.x + gauss() * spread, g.aim.y + g.sway.y + gauss() * spread, FACE_Z - 0.008);
-    // from the hand: a little below and right of the eye
-    const cam = camera as THREE.PerspectiveCamera;
-    const right = new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 0);
-    const up = new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 1);
-    const fwd = new THREE.Vector3();
-    cam.getWorldDirection(fwd);
-    d.from.copy(cam.position).addScaledVector(right, 0.09).addScaledVector(up, -0.12).addScaledVector(fwd, 0.3);
+    d.power = power;
+    d.short = power < 0.42;
+    if (d.short) {
+      // too soft: it never reaches the board and drops onto the floor in front of it
+      d.to.set(aim.x + side, 0.02, FACE_Z + 0.35 + (0.42 - power) * 1.6);
+    } else {
+      const lift = THREE.MathUtils.clamp((power - 1) * 0.16, -0.32, 0.32);
+      d.to.set(aim.x + g.sway.x + side + gauss() * spread, aim.y + g.sway.y + lift + gauss() * spread, FACE_Z - 0.008);
+    }
+    d.from.copy(d.obj.position); // from the hand, wherever the swing left it
     d.t = 0;
     d.state = "flying";
     d.obj.visible = true;
+    g.reloadAt = g.thrown < DARTS_PER_ROUND ? performance.now() + 450 : -1;
     sound.whoosh();
     if (reduced) land(d);
   };
 
   const land = (d: Dart) => {
     const g = game.current;
-    const hit = score(d.to.x - CENTER.x, d.to.y - CENTER.y);
+    const hit: Hit = d.short ? { label: "Short", points: 0, onBoard: false } : score(d.to.x - CENTER.x, d.to.y - CENTER.y);
     g.hits.push(hit);
-    if (hit.onBoard) {
+    if (d.short) {
+      d.state = "gone"; // lies on the floor until the round resets
+      d.obj.position.copy(d.to);
+      d.obj.rotation.set(Math.PI / 2, 0, Math.random() * Math.PI);
+      sound.blip(260, 0.06, 0.08, "square", 110);
+    } else if (hit.onBoard) {
       d.state = "stuck";
       d.obj.position.copy(d.to);
-      d.obj.rotation.set(-0.14 + (Math.random() - 0.5) * 0.08, (Math.random() - 0.5) * 0.1, Math.random() * Math.PI);
+      // tails tipped up (as thrown darts sit), so they show their length from the line
+      d.obj.rotation.set(-0.34 + (Math.random() - 0.5) * 0.1, (Math.random() - 0.5) * 0.24, Math.random() * Math.PI);
       d.wobble = 1;
       sound.blip(170, 0.07, 0.13, "triangle", 80);
       if (hit.points >= 50) setTimeout(() => sound.blip(1320, 0.35, 0.05), 60);
@@ -384,7 +410,8 @@ export function Darts() {
       if (total === 180) [0, 140, 280].forEach((ms, i) => setTimeout(() => sound.blip(1046 * Math.pow(1.26, i), 0.5, 0.05), ms));
       g.roundEndAt = performance.now() + 1700;
     } else {
-      callout(hit.label, 700);
+      const feel = !hit.onBoard && d.power > 1.3 ? " · too hard" : d.power < 0.7 ? " · too soft" : "";
+      callout(hit.label + feel, 800);
     }
   };
 
@@ -397,7 +424,17 @@ export function Darts() {
       d.state = "gone";
       d.obj.visible = false;
     });
+    takeDart();
     updateHud();
+  };
+  const takeDart = () => {
+    const g = game.current;
+    const d = darts[g.thrown];
+    if (!d) return;
+    d.state = "held";
+    d.obj.visible = true;
+    d.snap = true;
+    g.reloadAt = -1;
   };
 
   // start / end a game
@@ -414,29 +451,64 @@ export function Darts() {
     startRound();
     const h = g.hud;
     const touch = matchMedia("(hover: none)").matches;
-    if (touch) h.hint.textContent = "Drag to aim · lift to throw";
+    if (touch) h.hint.textContent = "Touch the target · drag down, flick up to throw";
     const ndc = (e: PointerEvent) => g.aimNdc.set((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
-    let down = false;
-    const onMove = (e: PointerEvent) => ndc(e);
+    const sample = (e: PointerEvent) => {
+      const now = performance.now();
+      g.samples.push({ x: e.clientX, y: e.clientY, t: now });
+      while (g.samples.length > 2 && now - g.samples[0].t > 160) g.samples.shift();
+    };
+    const onMove = (e: PointerEvent) => {
+      if (!g.pressing) return ndc(e); // aiming
+      sample(e);
+      // dragging down draws the dart back; flicking up brings it forward again
+      g.pull = THREE.MathUtils.clamp((e.clientY - g.press.y) / (window.innerHeight * 0.14), 0, 1);
+    };
     const onDown = (e: PointerEvent) => {
-      down = true;
-      ndc(e);
+      if (darts[g.thrown]?.state !== "held") return;
+      if (touch) {
+        ndc(e); // on touch, where you put your finger is the target
+        g.aim.copy(aimPoint());
+      }
+      g.pressing = true;
+      g.locked.copy(g.aim);
+      g.press = { x: e.clientX, y: e.clientY };
+      g.samples = [];
+      g.pull = 0;
+      sample(e);
+      h.catcher.setPointerCapture?.(e.pointerId);
     };
     const onUp = (e: PointerEvent) => {
-      if (!down) return;
-      down = false;
-      ndc(e);
-      throwDart();
+      if (!g.pressing) return;
+      sample(e);
+      h.catcher.releasePointerCapture?.(e.pointerId);
+      // release velocity over the last ~90 ms of the swing
+      const last = g.samples[g.samples.length - 1];
+      const first = g.samples.find((p) => last.t - p.t <= 90) ?? g.samples[0];
+      const dt = Math.max(16, last.t - first.t) / 1000;
+      const vy = (first.y - last.y) / window.innerHeight / dt; // up is positive
+      const vx = (last.x - first.x) / window.innerWidth / dt;
+      const travelled = Math.hypot(last.x - g.press.x, last.y - g.press.y);
+      g.pull = 0;
+      if (vy < 0.3 || travelled < 12) {
+        // no flick: keep the dart, show how
+        g.pressing = false;
+        callout(touch ? "Drag down, then flick up" : "Pull back, then flick up", 1100);
+        return;
+      }
+      throwDart(vy / IDEAL_FLICK, THREE.MathUtils.clamp(vx * 0.05, -0.22, 0.22));
+      g.pressing = false;
     };
     h.catcher.addEventListener("pointermove", onMove);
     h.catcher.addEventListener("pointerdown", onDown);
     h.catcher.addEventListener("pointerup", onUp);
+    h.catcher.addEventListener("pointercancel", () => ((g.pressing = false), (g.pull = 0)));
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") stop();
       if ((e.key === " " || e.key === "Enter") && document.activeElement !== h.back) {
         if (e.repeat) return;
         e.preventDefault();
-        throwDart();
+        throwDart(1, 0); // keyboard: a clean throw at the reticle
       }
     };
     let wheel = 0;
@@ -476,25 +548,56 @@ export function Darts() {
   const ray = useMemo(() => new THREE.Raycaster(), []);
   const plane = useMemo(() => new THREE.Plane(new THREE.Vector3(0, 0, 1), -FACE_Z), []);
   const tmp = useMemo(() => new THREE.Vector3(), []);
+  const hand = useMemo(() => ({ right: new THREE.Vector3(), up: new THREE.Vector3(), fwd: new THREE.Vector3(), at: new THREE.Vector3(), look: new THREE.Vector3() }), []);
+  /** Where the pointer meets the wall plane, kept near the board. */
+  const aimPoint = () => {
+    const out = new THREE.Vector3(CENTER.x, CENTER.y, FACE_Z);
+    ray.setFromCamera(game.current.aimNdc, camera);
+    if (ray.ray.intersectPlane(plane, out)) {
+      out.x = THREE.MathUtils.clamp(out.x, CENTER.x - 0.45, CENTER.x + 0.45);
+      out.y = THREE.MathUtils.clamp(out.y, CENTER.y - 0.4, CENTER.y + 0.4);
+    }
+    return out;
+  };
   useFrame(({ clock }, dt) => {
     const g = game.current;
     const t = clock.elapsedTime;
     const step = Math.min(dt, 0.05);
 
     if (playing) {
-      // aim: where the pointer meets the wall plane, kept near the board; the hand sways a little
-      ray.setFromCamera(g.aimNdc, camera);
-      if (ray.ray.intersectPlane(plane, tmp)) {
-        tmp.x = THREE.MathUtils.clamp(tmp.x, CENTER.x - 0.45, CENTER.x + 0.45);
-        tmp.y = THREE.MathUtils.clamp(tmp.y, CENTER.y - 0.4, CENTER.y + 0.4);
-        g.aim.lerp(tmp, Math.min(1, dt * 18));
-      }
+      // aim follows the pointer (held still while you swing); the hand sways a little
+      if (!g.pressing) g.aim.lerp(aimPoint(), Math.min(1, dt * 18));
       if (reduced) g.sway.set(0, 0);
       else g.sway.set(0.009 * Math.sin(t * 1.7) + 0.005 * Math.sin(t * 3.9 + 1), 0.008 * Math.sin(t * 1.3 + 2) + 0.004 * Math.sin(t * 4.3));
+      const aim = g.pressing ? g.locked : g.aim;
+      const holding = darts[g.thrown]?.state === "held";
       if (reticle.current) {
-        reticle.current.visible = g.thrown < DARTS_PER_ROUND && g.roundEndAt < 0;
-        reticle.current.position.set(g.aim.x + g.sway.x, g.aim.y + g.sway.y, FACE_Z + 0.004);
+        reticle.current.visible = holding && g.roundEndAt < 0;
+        reticle.current.position.set(aim.x + g.sway.x, aim.y + g.sway.y, FACE_Z + 0.004);
       }
+      // the dart in your hand: low and right of the eye, drawn back as you pull, pointing at the target
+      const held = darts[g.thrown];
+      if (held?.state === "held") {
+        const cam = camera as THREE.PerspectiveCamera;
+        hand.right.setFromMatrixColumn(cam.matrixWorld, 0);
+        hand.up.setFromMatrixColumn(cam.matrixWorld, 1);
+        cam.getWorldDirection(hand.fwd);
+        const pull = g.pressing ? g.pull : 0;
+        const bob = reduced ? 0 : Math.sin(t * 2.1) * 0.003;
+        hand.at
+          .copy(cam.position)
+          .addScaledVector(hand.right, 0.085 + pull * 0.008)
+          .addScaledVector(hand.up, -0.048 - pull * 0.014 + bob)
+          .addScaledVector(hand.fwd, 0.26 - pull * 0.045);
+        if (held.snap) held.obj.position.copy(hand.at);
+        else held.obj.position.lerp(hand.at, Math.min(1, dt * 20));
+        held.snap = false;
+        hand.look.set(aim.x + g.sway.x, aim.y + g.sway.y + pull * 0.25, FACE_Z);
+        // its tip is -z: look away from the target so the tip points at it
+        held.obj.lookAt(tmp.copy(held.obj.position).multiplyScalar(2).sub(hand.look));
+        held.obj.rotateZ(0.5);
+      }
+      if (g.reloadAt > 0 && performance.now() > g.reloadAt) takeDart();
       if (g.roundEndAt > 0 && performance.now() > g.roundEndAt) startRound();
       if (g.hud && g.calloutUntil && performance.now() > g.calloutUntil) {
         g.hud.callout.classList.remove("is-on");
