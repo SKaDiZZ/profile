@@ -9,11 +9,13 @@ import { sound } from "../lib/sound";
 import { Loft, loftAnchors, loftKeys, type FrameCard, type LogoCard } from "./world/loft";
 import { radialTexture, smooth } from "./world/util";
 import { HoverBox, type HoverTarget } from "./world/hover";
+import { IntroLines, RevealEffect } from "./world/reveal";
 
 /* ------------------------------------------------------------------ camera */
 
 // Fallback key (three.js coords) until the loft's own CAM_n / LOOK_n load.
-const FALLBACK = [{ p: new THREE.Vector3(0.6, 1.55, 7.4), l: new THREE.Vector3(1.5, 1.15, 1.2) }];
+// the hero key (CAM_0 / LOOK_0): the intro's lines are drawn from here before the loft has loaded
+const FALLBACK = [{ p: new THREE.Vector3(0.7, 1.65, 6.4), l: new THREE.Vector3(0.9, 1.45, -0.2) }];
 
 function CameraRig() {
   const { camera, size } = useThree();
@@ -26,6 +28,21 @@ function CameraRig() {
 
   useFrame((_, dt) => {
     const s = stage();
+    if (s.focus) {
+      // flying to (or parked at) something up close, e.g. the TV
+      tp.set(...s.focus.p);
+      tl.set(...s.focus.l);
+      if (!s.reduced) {
+        tp.x += s.pointer.x * 0.02;
+        tp.y += s.pointer.y * 0.015;
+      }
+      const d = s.reduced ? 1 : 1 - Math.exp(-dt * 3.2);
+      pos.current.lerp(tp, d);
+      look.current.lerp(tl, d);
+      camera.position.copy(pos.current);
+      camera.lookAt(look.current);
+      return;
+    }
     const keys = loftKeys.length ? loftKeys : FALLBACK;
     const k = Math.min(keys.length - 1, Math.max(0, s.key));
     const i = Math.floor(k);
@@ -374,6 +391,10 @@ function WorldCanvas({ avatar, loft, frames, logos, labels }: WorldProps) {
   useEffect(() => {
     if (!ok) window.dispatchEvent(new Event("world:ready"));
   }, [ok]);
+  // the intro: lines while loading, then a pixel reveal (both go away once it has played)
+  const [introDone, setIntroDone] = useState(false);
+  const revealFx = useMemo(() => new RevealEffect(), []);
+  useEffect(() => () => revealFx.dispose(), [revealFx]);
   if (!ok) return null;
   const mobile = window.innerWidth < 760;
   return (
@@ -388,6 +409,7 @@ function WorldCanvas({ avatar, loft, frames, logos, labels }: WorldProps) {
       aria-hidden="true"
     >
       <Progress />
+      {!introDone && <IntroLines fx={revealFx} onDone={() => setIntroDone(true)} />}
       <CameraRig />
       <StationSound />
       <LiveLights />
@@ -400,6 +422,7 @@ function WorldCanvas({ avatar, loft, frames, logos, labels }: WorldProps) {
         <Bloom mipmapBlur luminanceThreshold={1} luminanceSmoothing={0.2} intensity={mobile ? 0.7 : 0.95} radius={0.7} />
         <Noise premultiply opacity={0.3} />
         <Vignette offset={0.3} darkness={0.7} />
+        <>{!introDone && <primitive object={revealFx} />}</>
       </EffectComposer>
     </Canvas>
   );

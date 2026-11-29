@@ -11,6 +11,7 @@ export type Stage = {
   hoverNode: number; // career node lit by hovering a job, -1 for none
   pointer: { x: number; y: number }; // -1..1
   reduced: boolean;
+  focus: { p: [number, number, number]; l: [number, number, number] } | null; // camera override (the TV)
 };
 
 declare global {
@@ -26,6 +27,7 @@ export function stage(): Stage {
       hoverNode: -1,
       pointer: { x: 0, y: 0 },
       reduced: window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+      focus: null,
     };
   }
   return window.__stage;

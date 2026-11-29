@@ -867,7 +867,7 @@ def build():
     empty("ANCHOR_city", (-20, 0, 0))
     keys = [
         ((0.7, -6.4, 1.65), (0.9, 0.2, 1.45)),    # 0 hero: the loft, Samir by the sofa
-        ((0.4, -0.1, 1.85), (2.5, 3.7, 1.0)),     # 1 about: the desk and the jukebox under the mezzanine
+        ((0.0, -0.9, 1.8), (1.25, 3.7, 1.0)),     # 1 about: desk monitor right of the panel, jukebox at the edge
         ((-1.2, -0.9, 1.7), (-4.6, 4.0, 1.5)),    # 2 work: shelf wall
         ((-0.2, -6.6, 3.0), (6.0, -3.4, 2.7)),    # 3 career: stair + logo wall on the left of frame
         ((3.4, -3.6, 5.1), (-1.6, 1.6, 0.6)),     # 4 toolkit: over the whole loft from up front

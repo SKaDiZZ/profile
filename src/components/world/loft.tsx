@@ -5,8 +5,9 @@ import * as THREE from "three";
 import { stage } from "../../lib/stage";
 import { sound } from "../../lib/sound";
 import { BULB_GLOW, GLOW, WARM_GLOW } from "./util";
-import { HoverBox, boundsOf, type HoverTarget } from "./hover";
+import { HoverBox, boundsOf, padBox, type HoverTarget } from "./hover";
 import { JukeboxLights } from "./jukebox";
+import { DeskScreen, SCREEN_VIDEO_TITLE, screenPlane } from "./screen";
 
 export type FrameCard = { year: string; title: string; image?: string };
 /** A company logo framed on the stair wall; `job` is its index in the career list. */
@@ -20,71 +21,6 @@ export const loftAnchors = new Map<string, THREE.Vector3>();
 
 const PAPER = "#e9e1d2";
 const INK = "#1d1a17";
-
-function codeScreen() {
-  const canvas = document.createElement("canvas");
-  canvas.width = 640;
-  canvas.height = 400;
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.flipY = false; // glTF UVs: v runs top-down
-  const lines = [
-    ["k", "export const "], ["f", "configure"], ["p", " = (client: Client) => ({"],
-    ["p", "  pricing: "], ["f", "usePricing"], ["p", "(client.rules),"],
-    ["p", "  policies: "], ["f", "policiesFor"], ["p", "(client.id),"],
-    ["p", "  theme: client.brand,"],
-    ["p", "});"],
-    ["c", "// 7 clients, one codebase"],
-    ["k", "for "], ["p", "(const c of clients) "], ["f", "deploy"], ["p", "(c);"],
-    ["k", "const "], ["p", "scene = "], ["k", "new "], ["f", "Splat"], ["p", "(photos);"],
-    ["k", "await "], ["p", "scene."], ["f", "reconstruct"], ["p", "();"],
-    ["c", "// idea -> production"],
-  ];
-  // group tokens into rows (a row ends after a token ending with ';', '{', ',', ')' or a comment)
-  const rows: [string, string][][] = [];
-  let row: [string, string][] = [];
-  for (const t of lines as [string, string][]) {
-    row.push(t);
-    if (t[0] === "c" || /[;{,]$|\)$/.test(t[1])) {
-      rows.push(row);
-      row = [];
-    }
-  }
-  const colors: Record<string, string> = { k: "#ff4d1a", f: "#f2d3a8", p: "#c9c4bc", c: "#6f6a63" };
-  const draw = (t: number) => {
-    const g = canvas.getContext("2d")!;
-    g.fillStyle = "#0d0c0b";
-    g.fillRect(0, 0, 640, 400);
-    g.fillStyle = "#161412";
-    g.fillRect(0, 0, 640, 26);
-    g.fillStyle = "#ff4d1a";
-    g.fillRect(14, 10, 6, 6);
-    g.font = '15px "Geist Mono Variable", ui-monospace, monospace';
-    g.fillStyle = "#8a8a8a";
-    g.fillText("loft.tsx — profile", 30, 18);
-    const lh = 24;
-    const offset = (t * 18) % (rows.length * lh);
-    for (let i = 0; i < rows.length * 2 + 2; i++) {
-      const r = rows[i % rows.length];
-      const y = 54 + i * lh - offset;
-      if (y < 34 || y > 396) continue;
-      g.fillStyle = "#4a4540";
-      g.fillText(String((i % rows.length) + 1).padStart(2, " "), 14, y);
-      let x = 52;
-      for (const [k, txt] of r) {
-        g.fillStyle = colors[k];
-        g.fillText(txt, x, y);
-        x += g.measureText(txt).width;
-      }
-    }
-    if (Math.floor(t * 2) % 2 === 0) {
-      g.fillStyle = "#ff4d1a";
-      g.fillRect(52, 384, 9, 3);
-    }
-    tex.needsUpdate = true;
-  };
-  return { tex, draw };
-}
 
 function frameTexture(card: FrameCard, aspect: number, onLoad: () => void) {
   const h = 512;
@@ -151,7 +87,7 @@ function frameTexture(card: FrameCard, aspect: number, onLoad: () => void) {
 
 const tagOf = (o: THREE.Object3D | null): string | null => {
   for (let n: THREE.Object3D | null = o; n; n = n.parent) {
-    if (/^(PRJ_|PIC_|STEP_|LOGO_|JUKE_)/.test(n.name)) return n.name;
+    if (/^(PRJ_|PIC_|STEP_|LOGO_|JUKE_|SCREEN_)/.test(n.name)) return n.name;
   }
   return null;
 };
@@ -173,6 +109,7 @@ export function Loft({ src, frames, logos, labels }: LoftProps) {
     }
     if (kind === "PRJ") return `Open · ${labels[tag] ?? "project"}`;
     if (kind === "JUKE") return "Play · Jukebox";
+    if (kind === "SCREEN") return `Watch · ${SCREEN_VIDEO_TITLE}`;
     return `Career · ${labels[tag] ?? "role"}`;
   };
 
@@ -184,7 +121,6 @@ export function Loft({ src, frames, logos, labels }: LoftProps) {
     const pickables = new Map<string, THREE.Mesh[]>();
     const leds: THREE.Mesh[] = [];
     const jukeTubes: THREE.Mesh[] = [];
-    const code = codeScreen();
 
     scene.traverse((o) => {
       const m = o as THREE.Mesh;
@@ -195,7 +131,8 @@ export function Loft({ src, frames, logos, labels }: LoftProps) {
         if (mat.map) mat.map.anisotropy = aniso;
         m.material = new THREE.MeshBasicMaterial({ map: mat.map, toneMapped: false, side: THREE.DoubleSide });
       } else if (name.startsWith("SCREEN_")) {
-        m.material = new THREE.MeshBasicMaterial({ map: code.tex, color: new THREE.Color(1.25, 1.25, 1.25), toneMapped: false });
+        // DeskScreen (screen.tsx) puts the video on it
+        m.material = new THREE.MeshBasicMaterial({ color: 0x000000, toneMapped: false });
         screens.push(m);
       } else if (name.startsWith("PIC_")) {
         // placeholder until the frame texture paints
@@ -251,6 +188,7 @@ export function Loft({ src, frames, logos, labels }: LoftProps) {
     loftKeys.length = 0;
     // stops reframed since the last bake, in three.js coords (also updated in build_loft.py)
     const REFRAMED: Record<number, [THREE.Vector3Tuple, THREE.Vector3Tuple]> = {
+      1: [[0.0, 1.8, 0.9], [1.25, 1.0, -3.7]],
       3: [[-0.2, 3.0, 6.6], [6.0, 2.7, 3.4]],
     };
     for (let i = 0; ; i++) {
@@ -273,7 +211,10 @@ export function Loft({ src, frames, logos, labels }: LoftProps) {
     window.dispatchEvent(new Event("loft:ready"));
     const jukeParts = pickables.get("JUKE_box");
     const jukeBox = jukeParts?.length ? boundsOf(jukeParts, 0, 0) : null;
-    return { screens, steps, pickables, leds, code, logoMeshes, jukeTubes, jukeBox };
+    // hover boxes that shouldn't wrap the whole mesh: the monitor's screen mesh also holds the phone
+    const hoverBoxes = new Map<string, THREE.Box3>();
+    if (screens[0]) hoverBoxes.set(screens[0].name, padBox(new THREE.Box3().setFromPoints(screenPlane(screens[0]).corners), 0.03, 0.1));
+    return { screens, steps, pickables, leds, logoMeshes, jukeTubes, jukeBox, hoverBoxes };
   }, [scene, gl, frames, logos]);
 
   // brighten whatever the pointer is over
@@ -292,7 +233,8 @@ export function Loft({ src, frames, logos, labels }: LoftProps) {
     hovered.current = tag;
     setHighlight(tag, true);
     const meshes = parts.pickables.get(tag);
-    if (meshes?.length) setTarget({ box: boundsOf(meshes), label: labelFor(tag) });
+    const box = parts.hoverBoxes.get(tag)?.clone() ?? (meshes?.length ? boundsOf(meshes) : null);
+    if (box) setTarget({ box, label: labelFor(tag) });
     document.body.style.cursor = "pointer";
     sound.tick();
     if (tag.startsWith("STEP_")) stage().hoverNode = Number(tag.slice(5));
@@ -321,6 +263,11 @@ export function Loft({ src, frames, logos, labels }: LoftProps) {
     sound.click();
     const [kind, ...rest] = tag.split("_");
     const id = rest.join("_");
+    if (kind === "SCREEN") {
+      leave();
+      window.dispatchEvent(new Event("screen:open"));
+      return;
+    }
     window.dispatchEvent(
       new CustomEvent("detail:open", {
         detail:
@@ -339,14 +286,8 @@ export function Loft({ src, frames, logos, labels }: LoftProps) {
 
   useEffect(() => () => void (document.body.style.cursor = ""), []);
 
-  const last = useRef(0);
-  useFrame(({ clock }, dt) => {
+  useFrame((_, dt) => {
     const s = stage();
-    // monitors: live code, only redrawn while you're near the desk
-    if (Math.abs(s.key - 1) < 1.2 && clock.elapsedTime - last.current > 0.08) {
-      last.current = clock.elapsedTime;
-      parts.code.draw(s.reduced ? 0 : clock.elapsedTime);
-    }
     // stair LEDs: the hovered career role burns brighter
     parts.steps.forEach(({ tread, led }, i) => {
       const lit = s.hoverNode === i;
@@ -372,6 +313,7 @@ export function Loft({ src, frames, logos, labels }: LoftProps) {
       <primitive object={scene} onPointerMove={move} onPointerLeave={leave} onClick={click} />
       <HoverBox target={target} />
       <JukeboxLights tubes={parts.jukeTubes} box={parts.jukeBox} />
+      {parts.screens[0] && <DeskScreen mesh={parts.screens[0]} />}
     </>
   );
 }

@@ -125,6 +125,11 @@ export function HoverBox({ target }: { target: HoverTarget }) {
 export function boundsOf(meshes: THREE.Object3D[], pad = 0.04, minThickness = 0.12) {
   const box = new THREE.Box3();
   meshes.forEach((m) => box.expandByObject(m));
+  return padBox(box, pad, minThickness);
+}
+
+/** Pad a box, and give flat things (frames, screens) some depth so the hatching reads. */
+export function padBox(box: THREE.Box3, pad = 0.04, minThickness = 0.12) {
   box.expandByScalar(pad);
   const size = box.getSize(new THREE.Vector3());
   const c = box.getCenter(new THREE.Vector3());

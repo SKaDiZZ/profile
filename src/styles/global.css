@@ -308,3 +308,57 @@ p {
     display: none;
   }
 }
+
+/* zoomed in on the desk monitor: the page steps aside, the real player sits on the screen */
+main,
+.hud {
+  transition: opacity 400ms var(--ease-out);
+}
+
+.is-zoomed main,
+.is-zoomed .hud,
+.is-zoomed .detail {
+  opacity: 0;
+  pointer-events: none !important;
+}
+
+.screen-player iframe {
+  position: fixed;
+  z-index: 45;
+  border: 0;
+  background: #000;
+  opacity: 0;
+  transition: opacity 500ms var(--ease-out);
+}
+
+.screen-player.is-live iframe {
+  opacity: 1;
+}
+
+.screen-close {
+  position: fixed;
+  z-index: 46;
+  left: 50%;
+  translate: -50% 0;
+  gap: 10px;
+}
+
+.screen-key {
+  padding: 1px 5px;
+  border: 1px solid var(--line-strong);
+  font-size: 0.7em;
+  opacity: 0.7;
+}
+
+/* behind the see-through preloader only the world shows; the page arrives on enter */
+main,
+.hud,
+.bar {
+  transition: opacity 600ms var(--ease-out);
+}
+
+body.is-locked main,
+body.is-locked .hud,
+body.is-locked .bar {
+  opacity: 0;
+}

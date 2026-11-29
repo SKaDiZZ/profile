@@ -54,6 +54,22 @@ npx @gltf-transform/cli optimize public/models/samir.raw.glb public/models/samir
 rm public/models/samir.raw.glb
 ```
 
+The desk monitor loops a 40 s time-lapse of the speed-coding video (`public/video/brick-breaker.*`);
+clicking it zooms in and plays the full video from YouTube. To remake the loop from a source file:
+
+```bash
+VF="setpts=PTS/23.75,fps=20,scale=640:360:flags=lanczos"   # 15:50 -> 40 s
+ffmpeg -i src.mp4 -an -vf "$VF" -c:v libvpx-vp9 -crf 42 -b:v 0 public/video/brick-breaker.webm
+ffmpeg -i src.mp4 -an -vf "$VF" -c:v libx264 -crf 30 -pix_fmt yuv420p -movflags +faststart public/video/brick-breaker.mp4
+```
+
+While the loft loads, its outline traces itself in, then the scene pixels in over it
+(`src/components/world/reveal.tsx`). The outline is the loft's feature edges, rebuilt after every loft export:
+
+```bash
+node scripts/make-lines.mjs   # public/models/loft.glb -> public/models/loft-lines.bin (~230 KB)
+```
+
 Object names are the contract with the site: `PRJ_*` shelf objects and `PIC_*` gallery frames are clickable,
 `STEP_*` light up per career role, `GLOW_*` get bloom, `SCREEN_*` show live code, `ANCHOR_*` place live content,
 `CAM_n`/`LOOK_n` are the camera stops.

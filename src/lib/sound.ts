@@ -167,6 +167,9 @@ async function play(index: number) {
   }
 }
 
+let ducked = false;
+const masterTarget = () => (enabled && !ducked ? 0.9 : 0);
+
 export const sound = {
   get enabled() {
     return enabled;
@@ -200,12 +203,17 @@ export const sound = {
       engine ??= build();
       await engine.ctx.resume();
       this.retune(station, true);
-      engine.master.gain.setTargetAtTime(0.9, engine.ctx.currentTime, 0.6);
+      engine.master.gain.setTargetAtTime(masterTarget(), engine.ctx.currentTime, 0.6);
       if (!playing || playing.index !== trackIndex) play(trackIndex);
     } else if (engine) {
       engine.master.gain.setTargetAtTime(0, engine.ctx.currentTime, 0.15);
     }
     listeners.forEach((fn) => fn(enabled));
+  },
+  /** Silence the loft (music, drone, UI) while something else has the sound, e.g. the TV's video. */
+  duck(on: boolean) {
+    ducked = on;
+    if (engine) engine.master.gain.setTargetAtTime(masterTarget(), engine.ctx.currentTime, on ? 0.2 : 0.8);
   },
   /** Pick a jukebox track; turns sound on if it was off. */
   async setTrack(index: number) {
