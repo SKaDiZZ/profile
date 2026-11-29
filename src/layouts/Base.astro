@@ -29,6 +29,26 @@ const jsonLd = {
 <html lang="en">
   <head>
     <meta charset="utf-8" />
+    <script is:inline>
+      // the enter screen owns the first view: no scrolling from the first paint, always from the top
+      (function () {
+        var d = document.documentElement;
+        d.classList.add("is-locked");
+        if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+        // a deep link (#career) would jump the page behind the enter screen: hold it until entering
+        if (location.hash) {
+          window.__deepLink = location.hash;
+          history.replaceState(history.state, "", location.pathname + location.search);
+        }
+        // failsafe: if the enter screen never appeared (its script failed), give the page back
+        setTimeout(function () {
+          var p = document.getElementById("preloader");
+          if (p && !p.hidden) return;
+          d.classList.remove("is-locked");
+          if (window.__deepLink) location.hash = window.__deepLink;
+        }, 8000);
+      })();
+    </script>
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>{title}</title>
     <meta name="description" content={description} />

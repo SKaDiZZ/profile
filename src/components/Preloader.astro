@@ -107,9 +107,42 @@ import { person } from "../data/profile";
   const status = document.getElementById("pre-status")!;
   const buttons = [...el.querySelectorAll<HTMLButtonElement>("[data-enter]")];
 
+  // until a button is pressed: no scrolling (wheel, touch, keys), and nothing behind is focusable
+  const root = document.documentElement;
+  const behind = [main, ...document.querySelectorAll(".bar, .hud, .skip")].filter(Boolean) as HTMLElement[];
+  const SCROLL_KEYS = new Set([" ", "PageDown", "PageUp", "ArrowDown", "ArrowUp", "Home", "End"]);
+  const block = (e: Event) => e.cancelable && e.preventDefault();
+  const blockKeys = (e: KeyboardEvent) => {
+    if (!SCROLL_KEYS.has(e.key)) return;
+    if (e.key === " " && e.target instanceof HTMLButtonElement) return; // space still presses a button
+    e.preventDefault();
+  };
+  const lock = () => {
+    root.classList.add("is-locked");
+    behind.forEach((b) => b.setAttribute("inert", ""));
+    window.scrollTo(0, 0);
+    window.addEventListener("wheel", block, { passive: false });
+    window.addEventListener("touchmove", block, { passive: false });
+    window.addEventListener("keydown", blockKeys);
+  };
+  const unlock = () => {
+    root.classList.remove("is-locked");
+    behind.forEach((b) => b.removeAttribute("inert"));
+    window.removeEventListener("wheel", block);
+    window.removeEventListener("touchmove", block);
+    window.removeEventListener("keydown", blockKeys);
+    // a deep link (#career, ...), held back by the head script, is honoured once inside
+    const hash = (window as { __deepLink?: string }).__deepLink;
+    if (!hash) return;
+    history.replaceState(history.state, "", hash);
+    try {
+      document.querySelector(decodeURIComponent(hash))?.scrollIntoView();
+    } catch {
+      /* not an element id: stay at the top */
+    }
+  };
   el.hidden = false;
-  document.body.classList.add("is-locked");
-  main?.setAttribute("inert", "");
+  lock();
 
   let shown = 0;
   let target = 0;
@@ -150,8 +183,7 @@ import { person } from "../data/profile";
     b.addEventListener("click", () => {
       sound.set(b.dataset.enter === "on");
       el.classList.add("is-out");
-      document.body.classList.remove("is-locked");
-      main?.removeAttribute("inert");
+      unlock();
       window.dispatchEvent(new Event("world:entered"));
       setTimeout(() => (el.hidden = true), 950);
     }),

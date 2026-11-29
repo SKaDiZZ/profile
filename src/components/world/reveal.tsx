@@ -4,6 +4,7 @@ import { useProgress } from "@react-three/drei";
 import { Effect } from "postprocessing";
 import * as THREE from "three";
 import { stage } from "../../lib/stage";
+import { loftKeys } from "./loft";
 
 /**
  * The intro. While the loft downloads, its outline (public/models/loft-lines.bin, made by
@@ -120,9 +121,10 @@ async function loadLines(): Promise<THREE.BufferGeometry> {
 /** Draws the lines into an offscreen target for RevealEffect and runs the intro's clock. */
 export function IntroLines({ fx, onDone }: { fx: RevealEffect; onDone: () => void }) {
   const { gl, camera, size } = useThree();
-  const { progress } = useProgress();
+  // read the loader directly: a "world:ready" event can fire before this component listens (cache)
+  const { progress, active } = useProgress();
   const reduced = stage().reduced;
-  const st = useRef({ drawn: reduced ? 1 : 0, ready: false, readyAt: 0, p: 0, finished: false });
+  const st = useRef({ drawn: reduced ? 1 : 0, ready: false, readyAt: 0, p: 0, finished: false, hurry: false });
 
   const lines = useMemo(() => {
     const scene = new THREE.Scene();
@@ -154,15 +156,14 @@ export function IntroLines({ fx, onDone }: { fx: RevealEffect; onDone: () => voi
         lines.scene.add(seg);
       })
       .catch((err) => console.warn("[intro] no lines", err));
-    const ready = () => {
-      st.current.ready = true;
-    };
-    window.addEventListener("world:ready", ready);
+    // the visitor has stepped in: don't make them wait on the rest of the show
+    const hurry = () => (st.current.hurry = true);
+    window.addEventListener("world:entered", hurry);
     fx.lines = lines.rt.texture;
     fx.p = 0;
     return () => {
       dead = true;
-      window.removeEventListener("world:ready", ready);
+      window.removeEventListener("world:entered", hurry);
       if (seg) seg.geometry.dispose();
       lines.mat.dispose();
       lines.rt.dispose();
@@ -179,19 +180,20 @@ export function IntroLines({ fx, onDone }: { fx: RevealEffect; onDone: () => voi
   useFrame(({ clock }, dt) => {
     const s = st.current;
     if (s.finished) return;
+    if (!s.ready && !active && progress >= 100 && loftKeys.length > 0) s.ready = true;
     // trace with the download, never faster than TRACE_MIN
-    if (reduced) s.drawn = 1;
+    if (reduced || (s.hurry && s.ready)) s.drawn = 1;
     else {
       const target = s.ready ? 1 : 0.12 + 0.88 * (progress / 100);
-      s.drawn = Math.max(s.drawn, Math.min(target, s.drawn + Math.min(dt, 0.05) / TRACE_MIN));
+      s.drawn = Math.max(s.drawn, Math.min(target, s.drawn + Math.min(dt, 0.1) / TRACE_MIN));
     }
     lines.mat.uniforms.uDrawn.value = s.drawn;
 
     // once loaded and fully traced: pixel in the scene
     if (s.ready && s.drawn >= 0.999) {
-      if (!s.readyAt) s.readyAt = clock.elapsedTime + 0.25; // let the first frames (texture uploads) pass
+      if (!s.readyAt) s.readyAt = clock.elapsedTime + (s.hurry ? 0.05 : 0.25); // let the texture uploads pass
       if (clock.elapsedTime > s.readyAt) {
-        s.p = Math.min(1, s.p + dt / (reduced ? 0.35 : REVEAL));
+        s.p = Math.min(1, s.p + Math.min(dt, 0.1) / (reduced ? 0.35 : s.hurry ? 0.6 : REVEAL));
         fx.p = s.p;
         if (s.p >= 1) {
           s.finished = true;
