@@ -8,6 +8,7 @@ import { stage, stationOf } from "../lib/stage";
 import { sound } from "../lib/sound";
 import { Loft, loftAnchors, loftKeys, type FrameCard, type LogoCard } from "./world/loft";
 import { radialTexture, smooth } from "./world/util";
+import { HoverBox, type HoverTarget } from "./world/hover";
 
 /* ------------------------------------------------------------------ camera */
 
@@ -68,43 +69,203 @@ function useAnchor(name: string) {
   return p;
 }
 
+const GESTURES_IDLE = ["LookAround", "Stretch", "CheckWatch"] as const;
+const GESTURES_CLICK = ["Wave", "LookAround"] as const;
+
 function Avatar({ src }: { src: string }) {
   const group = useRef<THREE.Group>(null);
   const { scene, animations } = useGLTF(src, false, true);
   const clone = useMemo(() => SkeletonUtils.clone(scene), [scene]);
   const { nodes } = useGraph(clone);
-  const { actions } = useAnimations(animations, group);
+  // the body's morph targets (EyesOpen, Blink), by name: the meshes below are rebuilt from geometry, so
+  // they need the loader's name map and their own weights from the very first frame
+  const morphs = useMemo(() => {
+    const m = nodes.avaturn_body as THREE.SkinnedMesh | undefined;
+    if (!m?.morphTargetDictionary || !m.morphTargetInfluences) return null;
+    return { dictionary: { ...m.morphTargetDictionary }, influences: m.morphTargetInfluences.map(() => 0) };
+  }, [nodes]);
+  const { actions, mixer } = useAnimations(animations, group);
   const at = useAnchor("avatar");
   const shadow = useMemo(() => radialTexture("rgba(0,0,0,0.7)", "rgba(0,0,0,0.28)"), []);
+  const [hover, setHover] = useState<HoverTarget>(null);
+  const brain = useRef({ base: "Idle", busy: "", returning: false, next: 9, lastGesture: "" });
+  // eyes: the scan's eyes read half closed, so "EyesOpen" holds them a little wider; "Blink" blinks
+  const face = useRef<THREE.SkinnedMesh>(null);
+  const eyes = useRef({ nextBlink: 2.5, t: -1, double: false });
+
+  // a one-shot gesture over the base loop (Idle, or Groove while music plays)
+  const gesture = (name: string) => {
+    const b = brain.current;
+    const act = actions[name];
+    const base = actions[b.base];
+    if (!act || !base || b.busy || stage().reduced) return;
+    b.busy = name;
+    b.returning = false;
+    b.lastGesture = name;
+    act.reset();
+    act.setLoop(THREE.LoopOnce, 1);
+    act.clampWhenFinished = true; // hold the last frame: the rest pose (a T-pose) must never bleed in
+    act.play();
+    base.crossFadeTo(act, 0.4, false);
+  };
 
   useEffect(() => {
-    const idle = actions["IdleV4.2(maya_head)"] ?? Object.values(actions)[0];
+    const idle = actions["Idle"] ?? actions["IdleV4.2(maya_head)"] ?? Object.values(actions)[0];
     if (!idle) return;
+    if (!actions["Idle"]) brain.current.base = idle.getClip().name;
     idle.play();
-    if (stage().reduced) idle.paused = true;
-  }, [actions]);
+    if (stage().reduced) {
+      idle.paused = true;
+      return;
+    }
+    // say hello when the visitor steps in
+    const hello = () => setTimeout(() => gesture("Wave"), 900);
+    window.addEventListener("world:entered", hello);
+    return () => window.removeEventListener("world:entered", hello);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [actions, mixer]);
+
   useFrame((_, dt) => {
     if (!group.current) return;
     const s = stage();
+    // natural blinks: every 2-6 s, sometimes twice; ~70 ms close, 40 ms hold, 120 ms open
+    const f = face.current;
+    const dict = f?.morphTargetDictionary;
+    const inf = f?.morphTargetInfluences;
+    if (dict && inf && dict.EyesOpen !== undefined && dict.Blink !== undefined) {
+      const e = eyes.current;
+      let blink = 0;
+      if (!s.reduced) {
+        e.nextBlink -= dt;
+        if (e.nextBlink <= 0 && e.t < 0) {
+          e.t = 0;
+          e.double = Math.random() < 0.2;
+          e.nextBlink = 2 + Math.random() * 4;
+        }
+        // a capped step, so slow frames can't skip past the whole blink
+        const bdt = Math.min(dt, 0.04);
+        if (e.t >= 0) {
+          e.t += bdt;
+          const c = e.t;
+          blink = c < 0.07 ? c / 0.07 : c < 0.11 ? 1 : c < 0.23 ? 1 - (c - 0.11) / 0.12 : 0;
+          if (c >= 0.23) {
+            if (e.double) {
+              e.double = false;
+              e.t = -0.0001 - 0.08; // a short pause, then the second blink
+            } else e.t = -1;
+          }
+        } else if (e.t < -1e-5 && e.t > -0.5) {
+          e.t += bdt;
+          if (e.t >= 0) e.t = 0;
+        }
+      }
+      blink = blink * blink * (3 - 2 * blink);
+      inf[dict.Blink] = blink;
+      inf[dict.EyesOpen] = 0.75 * (1 - blink);
+    }
     const target = -0.25 + (s.reduced ? 0 : s.pointer.x * 0.4);
     group.current.rotation.y += (target - group.current.rotation.y) * Math.min(1, dt * 2.5);
+    if (s.reduced) return;
+    const b = brain.current;
+    // hand back to the base loop half a second before the gesture ends, while it still plays, so the
+    // weights always sum to 1; the gestures are baked on the idle's own timeline, so resuming the idle
+    // at the gesture's time makes the handover seamless
+    if (b.busy) {
+      const act = actions[b.busy];
+      const base = actions[b.base];
+      if (act && base) {
+        const dur = act.getClip().duration;
+        if (!b.returning && act.time >= dur - 0.55) {
+          b.returning = true;
+          base.reset();
+          if (b.base === "Idle") base.time = act.time % base.getClip().duration;
+          base.play();
+          act.crossFadeTo(base, 0.5, false);
+        } else if (b.returning && act.getEffectiveWeight() <= 0.001) {
+          act.stop();
+          b.busy = "";
+          b.returning = false;
+        }
+      }
+    }
+    // groove while the jukebox plays
+    const wantBase = sound.enabled && sound.bands().level > 0.02 && actions["Groove"] ? "Groove" : actions["Idle"] ? "Idle" : b.base;
+    if (wantBase !== b.base && !b.busy) {
+      const from = actions[b.base];
+      const to = actions[wantBase];
+      if (from && to) {
+        to.reset().play();
+        from.crossFadeTo(to, 0.8, false);
+        b.base = wantBase;
+      }
+    }
+    // now and then, something to do (only while he's on screen)
+    b.next -= dt;
+    if (b.next <= 0) {
+      b.next = 9 + Math.random() * 7;
+      if (s.key < 1.6 && !b.busy && b.base === "Idle") {
+        const pool = GESTURES_IDLE.filter((g) => g !== b.lastGesture && actions[g]);
+        if (pool.length) gesture(pool[Math.floor(Math.random() * pool.length)]);
+      }
+    }
   });
+
   if (!at) return null;
+  const hitBox = new THREE.Box3(new THREE.Vector3(at.x - 0.32, 0, at.z - 0.22), new THREE.Vector3(at.x + 0.32, 1.86, at.z + 0.22));
   return (
-    <group position={at}>
-      <mesh rotation-x={-Math.PI / 2} position-y={0.012}>
-        <planeGeometry args={[1.1, 1.1]} />
-        <meshBasicMaterial map={shadow} transparent depthWrite={false} toneMapped={false} />
-      </mesh>
-      <group ref={group} dispose={null}>
-        <primitive object={nodes.Hips} />
-        {(["avaturn_body", "avaturn_hair_0", "avaturn_shoes_0", "avaturn_look_0"] as const).map((name) => {
-          const m = nodes[name] as THREE.SkinnedMesh | undefined;
-          if (!m) return null;
-          return <skinnedMesh key={name} geometry={m.geometry} material={m.material} skeleton={m.skeleton} frustumCulled={false} />;
-        })}
+    <>
+      <group position={at}>
+        <mesh rotation-x={-Math.PI / 2} position-y={0.012}>
+          <planeGeometry args={[1.1, 1.1]} />
+          <meshBasicMaterial map={shadow} transparent depthWrite={false} toneMapped={false} />
+        </mesh>
+        <group ref={group} dispose={null}>
+          <primitive object={nodes.Hips} />
+          {(["avaturn_body", "avaturn_hair_0", "avaturn_shoes_0", "avaturn_look_0"] as const).map((name) => {
+            const m = nodes[name] as THREE.SkinnedMesh | undefined;
+            if (!m) return null;
+            return (
+              <skinnedMesh
+                key={name}
+                ref={name === "avaturn_body" ? face : undefined}
+                {...(name === "avaturn_body" && morphs
+                  ? { morphTargetDictionary: morphs.dictionary, morphTargetInfluences: morphs.influences }
+                  : {})}
+                geometry={m.geometry}
+                material={m.material}
+                skeleton={m.skeleton}
+                frustumCulled={false}
+              />
+            );
+          })}
+        </group>
+        {/* invisible hit target: hover him to say hi, click for a gesture */}
+        <mesh
+          position={[0, 0.93, 0]}
+          onPointerMove={(e) => {
+            e.stopPropagation();
+            if (hover) return;
+            document.body.style.cursor = "pointer";
+            sound.tick();
+            setHover({ box: hitBox, label: "Say hi · Samir" });
+          }}
+          onPointerLeave={() => {
+            document.body.style.cursor = "";
+            setHover(null);
+          }}
+          onClick={(e) => {
+            e.stopPropagation();
+            sound.click();
+            const pool = GESTURES_CLICK.filter((g) => g !== brain.current.lastGesture);
+            gesture(pool[Math.floor(Math.random() * pool.length)] ?? "Wave");
+          }}
+        >
+          <boxGeometry args={[0.64, 1.86, 0.44]} />
+          <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+        </mesh>
       </group>
-    </group>
+      <HoverBox target={hover} />
+    </>
   );
 }
 

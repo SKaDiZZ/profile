@@ -44,6 +44,16 @@ npx @gltf-transform/cli optimize public/models/loft.raw.glb public/models/loft.g
 rm public/models/loft.raw.glb
 ```
 
+The avatar's gestures (wave, point, look around, stretch, check watch, groove) are hand-keyed on its rig by
+`blender/animate_avatar.py`, from the original Avaturn export at `blender/models/samir_avatar.glb`
+(`git show 44c5034:public/models/samir_avatar.glb > blender/models/samir_avatar.glb`):
+
+```bash
+blender -b -P blender/animate_avatar.py -- --preview   # bakes the clips, renders previews to blender/out/anim/
+npx @gltf-transform/cli optimize public/models/samir.raw.glb public/models/samir.glb --compress meshopt --texture-compress webp --texture-size 1024
+rm public/models/samir.raw.glb
+```
+
 Object names are the contract with the site: `PRJ_*` shelf objects and `PIC_*` gallery frames are clickable,
 `STEP_*` light up per career role, `GLOW_*` get bloom, `SCREEN_*` show live code, `ANCHOR_*` place live content,
 `CAM_n`/`LOOK_n` are the camera stops.
