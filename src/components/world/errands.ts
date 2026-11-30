@@ -54,7 +54,6 @@ export class Errands {
   private started = false;
   private t = 0;
   private fading = false;
-  private home: Spot = { x: 0, z: 0, yaw: 0 };
   private homeAt = 0; // first step of the walk back
   private activityAt = 0; // first step of the errand itself, once he's there
   private recalled = false;
@@ -64,7 +63,6 @@ export class Errands {
   start(m: Mover, home: Spot, kind?: ErrandKind) {
     const pick: ErrandKind = kind ?? (this.last === "desk" ? "sofa" : this.last === "sofa" ? "desk" : Math.random() < 0.5 ? "desk" : "sofa");
     this.last = pick;
-    this.home = home;
     const spot = pick === "desk" ? DESK : SOFA;
     const there: Step[] =
       pick === "desk"

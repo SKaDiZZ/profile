@@ -8,7 +8,7 @@
     "dev": "astro dev",
     "build": "astro check && astro build",
     "preview": "astro preview",
-    "deploy": "npm run build && gh-pages -d dist --nojekyll"
+    "deploy": "pnpm build && gh-pages -d dist --nojekyll"
   },
   "dependencies": {
     "@astrojs/react": "^7.1.9",

@@ -7,16 +7,16 @@ Built with [Astro](https://astro.build) (static output) and a React + Three.js i
 ## Develop
 
 ```bash
-npm install
-npm run dev      # http://localhost:4321/profile/
-npm run build    # type-check + static build to dist/
-npm run preview
+pnpm install
+pnpm dev         # http://localhost:4321/profile/
+pnpm build       # type-check + static build to dist/
+pnpm preview
 ```
 
 ## Deploy
 
 ```bash
-npm run deploy   # builds, then publishes dist/ to the gh-pages branch
+pnpm run deploy  # builds, then publishes dist/ to the gh-pages branch
 ```
 
 The site is a GitHub Pages project site, so everything is served under the `/profile` base (`astro.config.mjs`).

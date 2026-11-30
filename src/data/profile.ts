@@ -16,7 +16,7 @@ export const person = {
   url: "https://skadizz.github.io/profile/",
   current: { company: "Toni Digital", since: "Nov 2025" },
   pitch:
-    "I led a team of five to launch Obsphera.ai in six months. Today I build the insurance apps that serve seven clients from one codebase.",
+    "I build large frontends, real-time 3D for the browser and blockchain products, from wallets to fintech platforms. Right now I’m building digital insurance platforms.",
   summary: [
     "I’ve spent 18 years building web applications, from digital insurance and fintech platforms to immersive 3D experiences.",
     "My core is TypeScript, Angular and React, with hands-on Node.js, Hono, Cloudflare, Python and AWS. I mentor junior developers and share what I know through technical writing and open source.",
