@@ -1,7 +1,7 @@
 import { Component, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Canvas, useFrame, useGraph, useThree } from "@react-three/fiber";
-import { useAnimations, useGLTF, useProgress } from "@react-three/drei";
-import { Bloom, EffectComposer, Noise, Vignette } from "@react-three/postprocessing";
+import { PerformanceMonitor, useAnimations, useGLTF, useProgress } from "@react-three/drei";
+import { Bloom, EffectComposer, Noise, SMAA, Vignette } from "@react-three/postprocessing";
 import * as THREE from "three";
 import * as SkeletonUtils from "three/examples/jsm/utils/SkeletonUtils.js";
 import { stage, stationOf } from "../lib/stage";
@@ -666,6 +666,36 @@ function SarajevoView() {
 
 /* ------------------------------------------------------------ the world */
 
+const FPS = 60;
+
+/**
+ * Drive the render loop at 60 fps whatever the display's refresh rate: nothing here needs more, and on a
+ * 120 or 240 Hz screen rendering every refresh would be 2-4x the GPU work for no visible gain. The canvas
+ * runs with frameloop="never" and this advances it; time is passed in seconds, and a long gap (a hidden
+ * tab coming back) is clamped so animations and the ball's physics don't leap.
+ */
+function FrameCap() {
+  const advance = useThree((s) => s.advance);
+  const clock = useThree((s) => s.clock);
+  useEffect(() => {
+    const step = 1000 / FPS;
+    let last = -Infinity;
+    let raf = 0;
+    const loop = (t: number) => {
+      raf = requestAnimationFrame(loop);
+      // a little slack for vsync jitter on a 60 Hz display; on faster ones, every second or fourth frame
+      if (t - last < step - 2) return;
+      last = Math.max(last + step, t - step);
+      const now = t / 1000;
+      if (now - clock.elapsedTime > 0.1) clock.elapsedTime = now - 1 / FPS;
+      advance(now);
+    };
+    raf = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(raf);
+  }, [advance, clock]);
+  return null;
+}
+
 function Progress() {
   const { progress, active } = useProgress();
   useEffect(() => {
@@ -733,19 +763,36 @@ function WorldCanvas({ avatar, loft, frames, logos, labels }: WorldProps) {
   const [introDone, setIntroDone] = useState(false);
   const revealFx = useMemo(() => new RevealEffect(), []);
   useEffect(() => () => revealFx.dispose(), [revealFx]);
+  // resolution: up to 1.5x the CSS pixels (sharp enough for a dark, softly lit scene), stepped down toward
+  // 1x when the GPU can't hold the frame rate, and back up when it can
+  const maxDpr = useMemo(() => Math.max(1, Math.min(window.devicePixelRatio || 1, 1.5)), []);
+  const [dpr, setDpr] = useState(maxDpr);
   if (!ok) return null;
   const mobile = window.innerWidth < 760;
   return (
     <Canvas
       className="world-canvas"
-      dpr={[1, mobile ? 1.5 : 1.75]}
+      dpr={dpr}
+      frameloop="never"
       camera={{ position: FALLBACK[0].p.toArray(), fov: 42, near: 0.05, far: 160 }}
-      gl={{ antialias: true, powerPreference: "high-performance" }}
+      // no canvas MSAA: the effect composer renders to its own targets, and SMAA smooths the edges there
+      gl={{ antialias: false, powerPreference: "high-performance" }}
       onCreated={({ scene }) => {
         scene.background = new THREE.Color("#050403");
       }}
       aria-hidden="true"
     >
+      <FrameCap />
+      {/* only once the intro has played: loading and the reveal aren't the frame rate to judge by. If it
+          can't settle, it stays where it got to */}
+      {introDone && (
+        <PerformanceMonitor
+          factor={1}
+          bounds={() => [40, 55]}
+          flipflops={4}
+          onChange={({ factor }) => setDpr(Math.round((1 + (maxDpr - 1) * factor) * 20) / 20)}
+        />
+      )}
       <Progress />
       {!introDone && <IntroLines fx={revealFx} onDone={() => setIntroDone(true)} />}
       <CameraRig />
@@ -760,7 +807,9 @@ function WorldCanvas({ avatar, loft, frames, logos, labels }: WorldProps) {
         <Darts />
         <Hoops />
       </Suspense>
-      <EffectComposer multisampling={mobile ? 0 : 4}>
+      {/* SMAA instead of 4x MSAA: the same clean edges on the railings at under half the GPU cost */}
+      <EffectComposer multisampling={0}>
+        <SMAA />
         <Bloom mipmapBlur luminanceThreshold={1} luminanceSmoothing={0.2} intensity={mobile ? 0.7 : 0.95} radius={0.7} />
         <Noise premultiply opacity={0.3} />
         <Vignette offset={0.3} darkness={0.7} />
