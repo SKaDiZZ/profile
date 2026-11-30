@@ -8,16 +8,17 @@ import { ORANGE } from "./util";
 import { announceResult, makeGameHud, readNumber, saveNumber, sayCallout, swingTracker, type GameHud } from "./minigame";
 
 /**
- * Hoops: a mini basketball hoop on the right wall, under the top of the stair. Click it and you step back to
+ * Hoops: a mini basketball hoop on the right wall, under the mezzanine near the darts corner. Click it and you step back to
  * a free-throw spot with the ball in your hands; press, pull back and flick up to shoot (flick speed is the
  * distance, sideways motion pulls it off line; Space shoots a clean one). The ball is simulated: gravity,
  * backboard, rim (it can rattle in), floor. Made, streak and best streak (kept in this browser).
  * Reduced motion: the shot is simulated instantly and the ball shown where it ends up.
  */
 
-// three.js coords: right wall at x = 6; the hoop hangs where the stair is highest
+// three.js coords: right wall at x = 6; the hoop hangs under the mezzanine, toward the darts corner, where the
+// hero camera always has it in frame; the free-throw lane in front of it stays clear of the jukebox (z < -3.26)
 const WALL_X = 6;
-const HOOP_Z = -0.8;
+const HOOP_Z = -2.75;
 const BOARD_FRONT = WALL_X - 0.07;
 const BOARD = { w: 0.62, h: 0.42, bottom: 1.72, t: 0.02 };
 const RIM_R = 0.12;
