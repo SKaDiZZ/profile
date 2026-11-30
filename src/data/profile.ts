@@ -290,7 +290,7 @@ export type Memory = {
   year: string;
   title: string;
   note?: string;
-  image?: "sarajevo" | "qhello" | "pascal" | "cetvrtagim" | "ffs" | "samiriadela" | "baby" | "samirikerim";
+  image?: "sarajevo" | "qhello" | "pascal" | "cetvrtagim" | "firstweb" | "akirapowered" | "remotejob" | "ffs" | "samiriadela" | "baby" | "samirikerim" | "virtuooza";
   alt?: string;
 };
 
@@ -300,12 +300,12 @@ export const origin: Memory[] = [
   { year: "1998", title: "First program, in QBasic", note: "PRINT \"Hello World\". It worked, and that was that.", image: "qhello", alt: "QBasic editor showing PRINT \"Hello World\"" },
   { year: "2001–03", title: "Pascal, on the school team", note: "Three years competing in programming for my high school.", image: "pascal", alt: "Turbo Pascal source code on a blue editor screen" },
   { year: "2003", title: "Graduated from Četvrta gimnazija Ilidža", image: "cetvrtagim", alt: "Painted illustration of Četvrta gimnazija Ilidža" },
-  { year: "2004", title: "My first web page", note: "For a local business. HTML, CSS and a little JavaScript, then a small design studio with a school friend." },
-  { year: "2005–12", title: "akirapowered.com", note: "Free and premium WordPress and e107 themes and plugins. It taught me the craft and brought friends from all over the world." },
-  { year: "2008", title: "First remote job, for a Canadian company", note: "Sudo Host Inc. The start of 18 years of shipping for the web." },
+  { year: "2004", title: "My first web page", note: "For a local business. HTML, CSS and a little JavaScript, then a small design studio with a school friend.", image: "firstweb", alt: "Windows XP Notepad open on the HTML of a table-layout web page" },
+  { year: "2005–12", title: "akirapowered.com", note: "Free and premium WordPress and e107 themes and plugins. It taught me the craft and brought friends from all over the world.", image: "akirapowered", alt: "Notepad++ showing a WordPress theme stylesheet header for akirapowered.com" },
+  { year: "2008", title: "First remote job, for a Canadian company", note: "Sudo Host Inc. The start of 18 years of shipping for the web.", image: "remotejob", alt: "PuTTY terminal logged in to a web server from Sarajevo in February 2008" },
   { year: "2010", title: "Master's degree, University of Sarajevo", note: "Bosnian Language and Literature. Words and code, both.", image: "ffs", alt: "Painted illustration of the University of Sarajevo Faculty of Philosophy" },
   { year: "2013", title: "Married", image: "samiriadela", alt: "Painted portrait of Samir and his wife" },
   { year: "2014", title: "Became a father", image: "baby", alt: "Painted portrait of Samir holding his newborn child" },
-  { year: "2017–19", title: "virtuooza.com", note: "I learned everything online from people who shared, so I wrote tutorials for the next generation." },
+  { year: "2017–19", title: "virtuooza.com", note: "I learned everything online from people who shared, so I wrote tutorials for the next generation.", image: "virtuooza", alt: "A virtuooza.com tutorial on Angular components, with a code sample" },
   { year: "Today", title: "Still building, with company", image: "samirikerim", alt: "Painted portrait of Samir and Kerim at a desk" },
 ];
