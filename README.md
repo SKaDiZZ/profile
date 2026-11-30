@@ -44,7 +44,8 @@ npx @gltf-transform/cli optimize public/models/loft.raw.glb public/models/loft.g
 rm public/models/loft.raw.glb
 ```
 
-The avatar's gestures (wave, point, look around, stretch, check watch, groove) are hand-keyed on its rig by
+The avatar's gestures (wave, look around, stretch, check watch, groove) and the clips for his errands round the
+loft (walk, sit down, sit, stand up, bent over the desk) are hand-keyed on its rig by
 `blender/animate_avatar.py`, from the original Avaturn export at `blender/models/samir_avatar.glb`
 (`git show 44c5034:public/models/samir_avatar.glb > blender/models/samir_avatar.glb`):
 

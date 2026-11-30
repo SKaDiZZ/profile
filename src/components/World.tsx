@@ -14,6 +14,7 @@ import { WallClock } from "./world/clock";
 import { Darts } from "./world/darts";
 import { Hoops } from "./world/hoops";
 import { GAME_RESULT, type GameVerdict } from "./world/minigame";
+import { Errands, wrap, type Clips, type ErrandKind, type Mover } from "./world/errands";
 
 /* ------------------------------------------------------------------ camera */
 
@@ -96,6 +97,8 @@ const GESTURES_IDLE = ["LookAround", "CheckWatch"] as const;
  * mixer has posed this frame, rotating bones about world axes so their local axes don't matter.
  * What he looks at: whatever the camera is up close to (the board, the hoop, the TV); else the pointer;
  * and if the visitor goes quiet for a while, his own thoughts, glancing round until they're back.
+ * Away on an errand (errands.ts) the same holds, about the way he faces there; walking he looks ahead,
+ * and only standing do his feet turn him.
  */
 const REST_YAW = -0.25;
 const YAW_RANGE = 0.55; // how far the pointer can pull him round, either way
@@ -104,7 +107,7 @@ const BORED_AFTER = 8; // seconds of a still pointer (and no scrolling) before h
 const HEAD_Y = 1.6;
 type Gaze = "pointer" | "focus" | "drift";
 type Reaction = "nod" | "shake";
-type BodyState = {
+type BodyState = Mover & {
   yaw: number; from: number; to: number; t: number; dur: number; side: number;
   look: number; pitch: number; lookW: number; want: number; settled: number;
   breathT: number; breathW: number;
@@ -200,28 +203,37 @@ function attend(root: THREE.Group, b: BodyState, s: ReturnType<typeof stage>, dt
       b.drift.next = rand(2.2, 5.5);
       if (Math.random() < 0.6) b.blink = true;
     }
-    return { yaw: REST_YAW + b.drift.yaw, pitch: b.drift.pitch, turnAt: 0.9 }; // glances turn the head, not the feet
+    return { yaw: b.rest + b.drift.yaw, pitch: b.drift.pitch, turnAt: 0.9 }; // glances turn the head, not the feet
   }
   // a quick flick of the pointer shouldn't spin him
-  return { yaw: REST_YAW + THREE.MathUtils.clamp(s.pointer.x, -1, 1) * YAW_RANGE, pitch: THREE.MathUtils.clamp(s.pointer.y, -1, 1) * 0.14, turnAt: TURN_AT };
+  return { yaw: b.rest + THREE.MathUtils.clamp(s.pointer.x, -1, 1) * YAW_RANGE, pitch: THREE.MathUtils.clamp(s.pointer.y, -1, 1) * 0.14, turnAt: TURN_AT };
 }
 
 function pose(nodes: Record<string, THREE.Object3D>, root: THREE.Group, b: BodyState, s: ReturnType<typeof stage>, dt: number, gesturing: boolean) {
   const k = Math.min(1, dt * 6);
   const aim = attend(root, b, s, dt);
-  // the feet turn him only so far; past that he looks over his shoulder
-  b.want = THREE.MathUtils.clamp(aim.yaw, REST_YAW - 1.3, REST_YAW + 1.3);
+  // walking he looks where he's going; bent over the desk the clip already has him on the screen
+  if (b.stance === "walk" || b.stance === "desk") {
+    aim.yaw = b.yaw;
+    aim.pitch = 0;
+  }
+  // the feet turn him only so far; past that he looks over his shoulder. An errand can ask for a turn;
+  // sitting, walking or at the desk the feet stay put
+  const asked = b.turnTo !== null;
+  const target = asked ? b.turnTo! : b.stance === "stand" ? b.rest + THREE.MathUtils.clamp(wrap(aim.yaw - b.rest), -1.3, 1.3) : b.yaw;
+  b.want = b.yaw + wrap(target - b.yaw);
   const gap = b.want - b.yaw;
-  b.settled = Math.abs(gap) > aim.turnAt ? b.settled + dt : 0;
+  b.settled = Math.abs(gap) > (asked ? 0.02 : aim.turnAt) ? b.settled + dt : 0;
 
-  // step-turn: rotate the root over the turn, the leading foot first
+  // step-turn: rotate the root over the turn, the leading foot first; a big turn takes a few steps
   let lead = 0;
   let trail = 0;
-  if (b.t < 0 && b.settled > 0.18) {
+  if (b.t < 0 && b.settled > (asked ? 0.02 : 0.18)) {
+    const step = THREE.MathUtils.clamp(gap, -1.3, 1.3);
     b.from = b.yaw;
-    b.to = b.want;
-    b.side = Math.sign(gap); // + turns to his left (he faces +z, his left is +x)
-    b.dur = 0.55 + Math.abs(gap) * 0.7;
+    b.to = b.yaw + step;
+    b.side = Math.sign(step); // + turns to his left (he faces +z, his left is +x)
+    b.dur = asked ? 0.45 + Math.abs(step) * 0.5 : 0.55 + Math.abs(step) * 0.7;
     b.t = 0;
     if (Math.random() < 0.8) b.blink = true;
   }
@@ -258,7 +270,7 @@ function pose(nodes: Record<string, THREE.Object3D>, root: THREE.Group, b: BodyS
 
   // head and chest look the rest of the way, and up/down a little
   b.lookW += ((gesturing ? 0.35 : 1) - b.lookW) * Math.min(1, dt * 3);
-  const look = THREE.MathUtils.clamp(aim.yaw - b.yaw, -0.75, 0.75) * b.lookW;
+  const look = THREE.MathUtils.clamp(wrap(aim.yaw - b.yaw), -0.75, 0.75) * b.lookW;
   const pitch = aim.pitch * b.lookW;
   b.look += (look - b.look) * k;
   b.pitch += (pitch - b.pitch) * k;
@@ -325,6 +337,7 @@ function breathe(nodes: Record<string, THREE.Object3D>, b: BodyState, dt: number
 const GESTURES_CLICK = ["Wave", "LookAround"] as const;
 
 function Avatar({ src }: { src: string }) {
+  const place = useRef<THREE.Group>(null); // where he stands: home, or wherever an errand has him
   const group = useRef<THREE.Group>(null);
   const { scene, animations } = useGLTF(src, false, true);
   const clone = useMemo(() => SkeletonUtils.clone(scene), [scene]);
@@ -340,10 +353,13 @@ function Avatar({ src }: { src: string }) {
   const at = useAnchor("avatar");
   const shadow = useMemo(() => radialTexture("rgba(0,0,0,0.7)", "rgba(0,0,0,0.28)"), []);
   const [hover, setHover] = useState<HoverTarget>(null);
-  const brain = useRef({ base: "Idle", busy: "", returning: false, next: 9, lastGesture: "" });
+  const brain = useRef({ base: "Idle", busy: "", returning: false, next: 9, lastGesture: "", entered: false, errandIn: rand(20, 32), waveHome: false });
+  const errand = useRef(new Errands());
+  const hitBox = useMemo(() => new THREE.Box3(), []);
   const body = useRef<BodyState>({ yaw: REST_YAW, from: REST_YAW, to: REST_YAW, t: -1, dur: 0.7, side: 1, look: 0, pitch: 0, lookW: 1, want: REST_YAW, settled: 0, breathT: 0, breathW: 1,
     gaze: "pointer", quiet: 0, px: 0, py: 0, pkey: 0, drift: { yaw: 0, pitch: 0, next: 0 },
     blink: false, react: { kind: "", t: 0 }, pending: null, touched: new Map(),
+    pos: new THREE.Vector3(), rest: REST_YAW, stance: "stand", turnTo: null,
   });
   // eyes: the scan's eyes read half closed, so "EyesOpen" holds them a little wider; "Blink" blinks
   const face = useRef<THREE.SkinnedMesh>(null);
@@ -354,6 +370,11 @@ function Avatar({ src }: { src: string }) {
     const b = brain.current;
     const act = actions[name];
     const base = actions[b.base];
+    // away on an errand, gestures wait: a wave becomes a wave once he's home
+    if (errand.current.active) {
+      if (name === "Wave") b.waveHome = true;
+      return;
+    }
     if (!act || !base || b.busy || stage().reduced) return;
     b.busy = name;
     b.returning = false;
@@ -365,6 +386,32 @@ function Avatar({ src }: { src: string }) {
     base.crossFadeTo(act, 0.4, false);
   };
 
+  // errands drive the base loop: walk, sit, the desk, back to the idle
+  const clips = useMemo<Clips>(
+    () => ({
+      to(name, fade, once = false) {
+        const b = brain.current;
+        const to = actions[name];
+        if (!to || name === b.base) return;
+        const from = actions[b.base];
+        to.reset();
+        to.setLoop(once ? THREE.LoopOnce : THREE.LoopRepeat, once ? 1 : Infinity);
+        to.clampWhenFinished = once;
+        to.timeScale = 1;
+        to.play();
+        if (from) from.crossFadeTo(to, fade, false);
+        b.base = name;
+      },
+      time: (name) => actions[name]?.time ?? 0,
+      duration: (name) => actions[name]?.getClip().duration ?? 0,
+      speed(name, k) {
+        const a = actions[name];
+        if (a) a.timeScale = k;
+      },
+    }),
+    [actions],
+  );
+
   useEffect(() => {
     const idle = actions["Idle"] ?? actions["IdleV4.2(maya_head)"] ?? Object.values(actions)[0];
     if (!idle) return;
@@ -375,16 +422,27 @@ function Avatar({ src }: { src: string }) {
       return;
     }
     // say hello when the visitor steps in
-    const hello = () => setTimeout(() => gesture("Wave"), 900);
+    const hello = () => {
+      brain.current.entered = true;
+      setTimeout(() => gesture("Wave"), 900);
+    };
     // how the visitor did at darts or hoops: he reacts once the camera has flown back to him
     const result = (e: Event) => {
       body.current.pending = { kind: (e as CustomEvent<GameVerdict>).detail === "good" ? "nod" : "shake", wait: 1.3 };
     };
+    // an errand on demand: dispatch avatar:errand with "desk" or "sofa" (handy from the console)
+    const run = (e: Event) => {
+      const home = loftAnchors.get("avatar");
+      const kind = (e as CustomEvent<ErrandKind>).detail;
+      if (home && !stage().reduced && !errand.current.active && !brain.current.busy) errand.current.start(body.current, { x: home.x, z: home.z, yaw: REST_YAW }, kind);
+    };
     window.addEventListener("world:entered", hello);
     window.addEventListener(GAME_RESULT, result);
+    window.addEventListener("avatar:errand", run);
     return () => {
       window.removeEventListener("world:entered", hello);
       window.removeEventListener(GAME_RESULT, result);
+      window.removeEventListener("avatar:errand", run);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [actions, mixer]);
@@ -433,7 +491,19 @@ function Avatar({ src }: { src: string }) {
       inf[dict.EyesOpen] = 0.75 * (1 - blink);
     }
     const b = brain.current;
-    face3d(nodes, group.current, body.current, s, dt, !!b.busy, !b.busy && b.base === "Idle");
+    const me = body.current;
+    const away = errand.current;
+    // the errand moves him first, then the pose (look, step-turns) goes on top of wherever he is
+    if (at && !away.active) me.pos.copy(at);
+    if (!s.reduced) away.update(dt, me, clips);
+    if (!away.active && b.waveHome) {
+      b.waveHome = false;
+      gesture("Wave");
+    }
+    place.current?.position.copy(me.pos);
+    hitBox.min.set(me.pos.x - 0.32, 0, me.pos.z - 0.22);
+    hitBox.max.set(me.pos.x + 0.32, 1.86, me.pos.z + 0.22);
+    face3d(nodes, group.current, me, s, dt, !!b.busy, !b.busy && (b.base === "Idle" || b.base === "Sit"));
     if (s.reduced) return;
     // hand back to the base loop half a second before the gesture ends, while it still plays, so the
     // weights always sum to 1; the gestures are baked on the idle's own timeline, so resuming the idle
@@ -456,9 +526,12 @@ function Avatar({ src }: { src: string }) {
         }
       }
     }
-    // groove while the jukebox plays
-    const wantBase = sound.enabled && sound.bands().level > 0.02 && actions["Groove"] ? "Groove" : actions["Idle"] ? "Idle" : b.base;
-    if (wantBase !== b.base && !b.busy) {
+    // groove while the jukebox plays (away on an errand, the music calls him back first)
+    const music = sound.enabled && sound.bands().level > 0.02 && !!actions["Groove"];
+    // so does the camera going in close (a game, the monitor: at the desk he'd stand in its way)
+    if ((music || s.focus) && away.active) away.recall();
+    const wantBase = music ? "Groove" : actions["Idle"] ? "Idle" : b.base;
+    if (wantBase !== b.base && !b.busy && !away.active) {
       const from = actions[b.base];
       const to = actions[wantBase];
       if (from && to) {
@@ -467,11 +540,19 @@ function Avatar({ src }: { src: string }) {
         b.base = wantBase;
       }
     }
-    // now and then, something to do (only while he's on screen)
+    // now and then, an errand: the PC, or a sit on the sofa (only while he's on screen, and at peace)
+    if (!away.active && b.entered && s.key < 1.6 && !b.busy && b.base === "Idle" && !s.focus && !me.pending && !me.react.kind) {
+      b.errandIn -= dt;
+      if (b.errandIn <= 0 && at) {
+        b.errandIn = rand(35, 60);
+        away.start(me, { x: at.x, z: at.z, yaw: REST_YAW });
+      }
+    }
+    // and in between, something to do (only while he's on screen)
     b.next -= dt;
     if (b.next <= 0) {
       b.next = 9 + Math.random() * 7;
-      if (s.key < 1.6 && !b.busy && b.base === "Idle") {
+      if (s.key < 1.6 && !b.busy && b.base === "Idle" && !away.active) {
         const pool = GESTURES_IDLE.filter((g) => g !== b.lastGesture && actions[g]);
         if (pool.length) gesture(pool[Math.floor(Math.random() * pool.length)]);
       }
@@ -479,10 +560,9 @@ function Avatar({ src }: { src: string }) {
   });
 
   if (!at) return null;
-  const hitBox = new THREE.Box3(new THREE.Vector3(at.x - 0.32, 0, at.z - 0.22), new THREE.Vector3(at.x + 0.32, 1.86, at.z + 0.22));
   return (
     <>
-      <group position={at}>
+      <group ref={place} position={at}>
         <mesh rotation-x={-Math.PI / 2} position-y={0.012}>
           <planeGeometry args={[1.1, 1.1]} />
           <meshBasicMaterial map={shadow} transparent depthWrite={false} toneMapped={false} />
@@ -524,6 +604,12 @@ function Avatar({ src }: { src: string }) {
           onClick={(e) => {
             e.stopPropagation();
             sound.click();
+            // away on an errand: he comes back, and waves once he's home
+            if (errand.current.active) {
+              errand.current.recall();
+              brain.current.waveHome = true;
+              return;
+            }
             const pool = GESTURES_CLICK.filter((g) => g !== brain.current.lastGesture);
             gesture(pool[Math.floor(Math.random() * pool.length)] ?? "Wave");
           }}

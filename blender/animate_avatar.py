@@ -3,7 +3,8 @@ Hand-made action animations for Samir's avatar, layered on its idle.
 
 Run headless:  blender -b -P blender/animate_avatar.py -- [--preview]
 Input : blender/models/samir_avatar.glb (the original Avaturn export, with "IdleV4.2(maya_head)")
-Output: public/models/samir.raw.glb with clips Idle, Wave, LookAround, Stretch, CheckWatch, Groove
+Output: public/models/samir.raw.glb with clips Idle, Wave, LookAround, Stretch, CheckWatch, Groove, and the
+        errand clips Walk (in place, the page moves him), SitDown, Sit, StandUp and Desk
         (compress afterwards with gltf-transform, see README)
 
 How: every clip is baked frame by frame. The idle is sampled for the whole body, then a few bones are aimed
@@ -65,6 +66,60 @@ def turn(pb, yaw=0.0, pitch=0.0, roll=0.0):
     m.translation = cur.translation
     pb.matrix = m
     update()
+
+
+def smoothstep(a, b, x):
+    return ease((x - a) / (b - a)) if b > a else float(x >= a)
+
+
+def bell(a, b, x):
+    """0 outside [a, b], a smooth hump to 1 in the middle."""
+    if x <= a or x >= b:
+        return 0.0
+    return math.sin(math.pi * (x - a) / (b - a)) ** 2
+
+
+def rest_rot(pb):
+    pb.rotation_quaternion = (1, 0, 0, 0)
+    update()
+
+
+def place_hips(arm, head, pitch=0.0, yaw=0.0, roll=0.0):
+    """Put the hips' head at a point (armature space), upright from rest, then tipped."""
+    pb = arm.pose.bones["Hips"]
+    rest = pb.bone.matrix_local.to_3x3()
+    r = Matrix.Rotation(yaw, 3, "Z") @ Matrix.Rotation(pitch, 3, "X") @ Matrix.Rotation(roll, 3, "Y")
+    m = (r @ rest).to_4x4()
+    m.translation = Vector(head)
+    pb.matrix = m
+    update()
+
+
+def keep_rot(pb, rot3):
+    """Give a bone a fixed armature-space orientation (a planted foot), wherever its parents put it."""
+    m = rot3.to_4x4()
+    m.translation = pb.matrix.translation
+    pb.matrix = m
+    update()
+
+
+def two_bone(arm, upper, lower, target, pole):
+    """Two-bone IK: aim upper and lower so lower's tail lands on target, bending toward pole."""
+    P = arm.pose.bones
+    a, b = P[upper], P[lower]
+    l1, l2 = a.bone.length, b.bone.length
+    root = a.head.copy()
+    d = Vector(target) - root
+    dist = max(0.05, min(d.length, (l1 + l2) * 0.999))
+    dn = d.normalized()
+    cos_a = (l1 * l1 + dist * dist - l2 * l2) / (2 * l1 * dist)
+    ang = math.acos(max(-1.0, min(1.0, cos_a)))
+    pv = Vector(pole) - dn * Vector(pole).dot(dn)
+    pv.normalize()
+    joint = root + (dn * math.cos(ang) + pv * math.sin(ang)) * l1
+    aim(a, joint - root)
+    aim(b, root + dn * dist - joint)
+    return d.length - (l1 + l2)  # > 0: out of reach by that much
 
 
 # ----------------------------------------------------------------------------- gestures
@@ -137,12 +192,158 @@ def groove(arm, t):
     turn(P["LeftArm"], roll=math.radians(4 * side))
 
 
+# ----------------------------------------------------------------------------- errands
+# Clips for walking round the loft. All in place, feet at the origin: the page moves and turns him.
+
+WALK_T = 27 / FPS  # one stride (two steps), a whole number of frames so the loop closes
+WALK_V = 0.85  # m/s the page moves him at, matching the feet's stance speed (a relaxed indoor stroll)
+STANCE = 0.6
+FOOT_DIR = Vector((0, -0.87, -0.49)).normalized()  # ankle to ball, flat on the floor, pointing forward
+ANKLE_Z = 0.095
+
+
+def walk(arm, t):
+    P = arm.pose.bones
+    ph = (t / WALK_T) % 1.0
+    half = WALK_V * WALK_T * STANCE / 2
+    for n in ("Spine", "Spine1", "Spine2", "Neck", "Head"):
+        rest_rot(P[n])
+    # hips: lowest at each heel strike (double support), a little sway over the stance leg, the pelvis
+    # turning with the leading leg
+    bob = -0.016 * math.cos(ph * math.tau * 2)
+    place_hips(arm, (0.018 * math.sin(ph * math.tau), 0.0, 0.868 + bob), pitch=0.04, yaw=-0.07 * math.cos(ph * math.tau))
+    # the chest turns against the pelvis, the head stays level and forward
+    turn(P["Spine"], pitch=0.02)
+    turn(P["Spine2"], yaw=0.1 * math.cos(ph * math.tau))
+    aim(P["Neck"], (0, -0.18, 1))
+    aim(P["Head"], (0, -0.04, 1))
+    for side, off, sx in (("Left", 0.0, 0.085), ("Right", 0.5, -0.085)):
+        p = (ph - off) % 1.0
+        if p < STANCE:
+            s = p / STANCE
+            y = -half + 2 * half * s  # planted: the floor slides back under him
+            lift = 0.0
+            pitch = -0.22 * (1 - s / 0.18) if s < 0.18 else (0.0 if s < 0.62 else 0.55 * ((s - 0.62) / 0.38) ** 1.4)
+        else:
+            s = (p - STANCE) / (1 - STANCE)
+            y = half - 2 * half * (0.5 - 0.5 * math.cos(math.pi * s))
+            lift = 0.075 * math.sin(math.pi * min(1.0, s * 1.15))
+            pitch = 0.55 + (-0.22 - 0.55) * ease(s)
+        rise = 0.13 * math.sin(pitch) if pitch > 0 else 0.03 * math.sin(-pitch)  # heel up: the ankle lifts
+        two_bone(arm, f"{side}UpLeg", f"{side}Leg", (sx, y, ANKLE_Z + lift + rise), (0, -1, 0))
+        aim(P[f"{side}Foot"], Matrix.Rotation(pitch, 3, "X") @ FOOT_DIR)
+        aim(P[f"{side}ToeBase"], Matrix.Rotation(min(pitch, 0) * 0.6, 3, "X") @ Vector((0, -1, 0.04)))
+    # arms swing against the legs, elbows soft
+    for side, sx, sign in (("Right", -1, 1), ("Left", 1, -1)):
+        a = 0.28 * sign * math.cos(ph * math.tau)
+        aim(P[f"{side}Arm"], (sx * 0.16, -math.sin(a), -math.cos(a)))
+        b = a + 0.22 + 0.12 * max(0.0, math.sin(a))
+        aim(P[f"{side}ForeArm"], (sx * 0.06, -math.sin(b), -math.cos(b)))
+        aim(P[f"{side}Hand"], (sx * 0.04, -math.sin(b + 0.05), -math.cos(b + 0.05)))
+
+
+# sitting on the sofa: hips back and down onto the seat, the feet where they stood
+SIT_BACK, SIT_HIP_Z = 0.43, 0.52
+SIT_DUR = 1.8
+_feet = {}
+
+
+def sit_at(arm, k, t):
+    """k: 0 standing (the idle), 1 settled on the seat. Feet stay planted; the right foot, which the idle
+    keeps back, steps forward first."""
+    P = arm.pose.bones
+    if not _feet:
+        for side in ("Left", "Right"):
+            _feet[side] = (P[f"{side}Foot"].head.copy(), P[f"{side}Foot"].matrix.to_3x3().copy(), P[f"{side}ToeBase"].matrix.to_3x3().copy())
+    wrists = {side: P[f"{side}Hand"].head.copy() for side in ("Left", "Right")}
+    back = SIT_BACK * smoothstep(0.08, 0.85, k)
+    down = (0.899 - SIT_HIP_Z) * smoothstep(0.2, 0.97, k)
+    lean = 0.5 * bell(0.0, 0.95, k)  # forward over the knees on the way down
+    for n in ("Spine", "Spine1", "Spine2"):
+        rest_rot(P[n])
+    place_hips(arm, (0.0, back, 0.899 - down), pitch=lean * 0.45 - 0.2 * smoothstep(0.55, 1.0, k))
+    for n, w in (("Spine", 0.3), ("Spine1", 0.35), ("Spine2", 0.35)):
+        turn(P[n], pitch=lean * 0.55 * w + 0.06 * w * smoothstep(0.6, 1.0, k))
+    aim(P["Neck"], (0, -0.12 - 0.2 * lean, 1))
+    aim(P["Head"], (0, -0.04 - 0.25 * lean, 1))
+    step = smoothstep(0.0, 0.35, k)
+    for side in ("Left", "Right"):
+        foot, frot, trot = _feet[side]
+        ankle = foot.copy()
+        if side == "Right":
+            ankle = foot.lerp(Vector((-0.13, -0.02, foot.z)), step)
+            ankle.z += 0.05 * bell(0.0, 0.35, k)
+        sx = 1 if side == "Left" else -1
+        two_bone(arm, f"{side}UpLeg", f"{side}Leg", ankle, (sx * 0.15, -1, 0.3))
+        keep_rot(P[f"{side}Foot"], frot)
+        keep_rot(P[f"{side}ToeBase"], trot)
+    # hands come to rest on the thighs
+    h = smoothstep(0.45, 1.0, k)
+    for side in ("Left", "Right"):
+        sx = 1 if side == "Left" else -1
+        hip, knee = P[f"{side}UpLeg"].head, P[f"{side}Leg"].head
+        on_thigh = hip.lerp(knee, 0.62) + Vector((sx * 0.035, 0, 0.085))
+        two_bone(arm, f"{side}Arm", f"{side}ForeArm", wrists[side].lerp(on_thigh, h), (sx * 0.7, 0.6, 0.1))
+        if h > 0:
+            fdir = (knee - hip).normalized()
+            aim(P[f"{side}Hand"], (P[f"{side}Hand"].vector.normalized()).lerp(Vector((sx * 0.05, fdir.y, fdir.z - 0.6)).normalized(), h))
+
+
+def sit_down(arm, t):
+    sit_at(arm, t / SIT_DUR, t)
+
+
+def stand_up(arm, t):
+    sit_at(arm, 1 - t / SIT_DUR, t)
+
+
+def sit(arm, t):
+    sit_at(arm, 1.0, t)
+
+
+# at the desk: bent over it from the front edge, the right hand on the mouse, the left flat on the desk
+DESK_REACH = 0.31  # how far in front of his feet the hands rest (the desk's front edge ~0.22 m ahead)
+DESK_Z = 0.81  # wrist height over a 0.76 m desk
+
+
+def desk(arm, t):
+    P = arm.pose.bones
+    feet = {side: (P[f"{side}Foot"].head.copy(), P[f"{side}Foot"].matrix.to_3x3().copy(), P[f"{side}ToeBase"].matrix.to_3x3().copy()) for side in ("Left", "Right")}
+    for n in ("Spine", "Spine1", "Spine2"):
+        rest_rot(P[n])
+    # legs nearly straight, hips back, bent at the hips over the desk; the head comes up to the screen
+    place_hips(arm, (0.0, 0.13, 0.875), pitch=0.46)
+    for n, a in (("Spine", 0.13), ("Spine1", 0.16), ("Spine2", 0.13)):
+        turn(P[n], pitch=a)
+    look = 0.03 * math.sin(t * math.tau / 6)  # reading across the screen
+    aim(P["Neck"], (look * 0.5, -0.55, 1))
+    aim(P["Head"], (look, -0.12, 1))
+    for side, (foot, frot, trot) in feet.items():
+        sx = 1 if side == "Left" else -1
+        two_bone(arm, f"{side}UpLeg", f"{side}Leg", foot, (sx * 0.1, -1, 0))
+        keep_rot(P[f"{side}Foot"], frot)
+        keep_rot(P[f"{side}ToeBase"], trot)
+    # the mouse: a short stroke now and then, still in between
+    stroke = bell(1.2, 2.0, t % 6.0) - 0.6 * bell(3.4, 4.1, t % 6.0)
+    for side, sx, x, y in (("Right", -1, -0.2 + 0.03 * stroke, -DESK_REACH - 0.02 * stroke), ("Left", 1, 0.24, -DESK_REACH + 0.03)):
+        miss = two_bone(arm, f"{side}Arm", f"{side}ForeArm", (x, y, DESK_Z), (sx * 0.8, 0.5, 0.4))
+        aim(P[f"{side}Hand"], (sx * 0.08, -0.85, -0.5))
+        if t == 0 and miss > 0:
+            print(f"desk: {side} hand short by {miss:.3f} m")
+
+
 GESTURES = {
     "Wave": (3.6, wave, False),
     "LookAround": (4.0, look_around, False),
     "Stretch": (3.8, stretch, False),
     "CheckWatch": (3.2, check_watch, False),
     "Groove": (4.8, groove, True),
+    # errands: (duration, pose, loop, weight over the clip)
+    "Walk": (WALK_T, walk, True),
+    "SitDown": (SIT_DUR, sit_down, False, lambda t, d: 1.0),
+    "Sit": (2.0, sit, True),
+    "StandUp": (SIT_DUR, stand_up, False, lambda t, d: 1.0),
+    "Desk": (6.0, desk, True),
 }
 
 
@@ -231,7 +432,7 @@ def preview_face(arm, body):
 # ----------------------------------------------------------------------------- baking
 
 
-def bake(arm, idle, name, dur, pose_fn, loop):
+def bake(arm, idle, name, dur, pose_fn, loop, weight=None):
     scn = bpy.context.scene
     frames = int(round(dur * FPS))
     act = bpy.data.actions.new(name)
@@ -248,14 +449,15 @@ def bake(arm, idle, name, dur, pose_fn, loop):
         arm.animation_data.action = None
         update()
         pose_fn(arm, t)
-        w = 1.0 if loop else envelope(t, dur)
+        hips_g = arm.pose.bones["Hips"].location.copy()  # clips that move the hips (walk, sit) set it
+        w = weight(t, dur) if weight else 1.0 if loop else envelope(t, dur)
         # 3. blend gesture over idle in bone-local space, then key everything
         arm.animation_data.action = act
         for pb in bones:
             gq = pb.rotation_quaternion.copy()
             pb.rotation_quaternion = idle_q[pb.name].slerp(gq, w)
             pb.keyframe_insert("rotation_quaternion", frame=f + 1)
-        arm.pose.bones["Hips"].location = hips_loc
+        arm.pose.bones["Hips"].location = hips_loc.lerp(hips_g, w)
         arm.pose.bones["Hips"].keyframe_insert("location", frame=f + 1)
         arm.animation_data.action = idle
     act.use_fake_user = True
@@ -302,7 +504,7 @@ if __name__ == "__main__":
     idle.use_fake_user = True
     if not arm.animation_data:
         arm.animation_data_create()
-    made = [bake(arm, idle, n, d, fn, loop) for n, (d, fn, loop) in GESTURES.items()]
+    made = [bake(arm, idle, n, *spec) for n, spec in GESTURES.items()]
     body = bpy.data.objects["avaturn_body"]
     add_eyelid_keys(body)
     if "--preview" in ARGS:
