@@ -5,6 +5,7 @@ import { stage } from "../../lib/stage";
 import { sound } from "../../lib/sound";
 import { HoverBox, type HoverTarget } from "./hover";
 import { ORANGE } from "./util";
+import { makeGameHud } from "./minigame";
 
 /**
  * Darts, for fun. A regulation board on the back wall right of the jukebox (bull at 1.73 m). Click it and
@@ -165,34 +166,18 @@ type Dart = {
 };
 
 function makeHud(onBack: () => void) {
-  const root = document.createElement("div");
-  root.className = "darts";
-  root.innerHTML = `
-    <div class="darts-catch" tabindex="-1" aria-label="Dartboard: move to aim, click, tap or press Space to throw"></div>
-    <div class="darts-callout mono" aria-hidden="true"></div>
-    <div class="darts-hud" role="dialog" aria-label="Darts">
-      <p class="darts-row mono">
-        <span class="darts-name">Darts</span>
-        <span class="darts-throws" aria-live="polite">– · – · –</span>
-        <span>Round <b class="darts-round">0</b></span>
-        <span>Best <b class="darts-best">0</b></span>
-      </p>
-      <p class="darts-hint mono muted">Point · press, pull back, flick up to throw</p>
-      <button type="button" class="btn darts-back"><span aria-hidden="true">←</span> Back to the loft <span class="screen-key" aria-hidden="true">Esc</span></button>
-    </div>`;
-  document.body.appendChild(root);
-  const q = <T extends Element>(s: string) => root.querySelector(s) as T;
-  q<HTMLButtonElement>(".darts-back").addEventListener("click", onBack);
-  return {
-    root,
-    catcher: q<HTMLDivElement>(".darts-catch"),
-    callout: q<HTMLDivElement>(".darts-callout"),
-    throws: q<HTMLSpanElement>(".darts-throws"),
-    round: q<HTMLElement>(".darts-round"),
-    best: q<HTMLElement>(".darts-best"),
-    hint: q<HTMLElement>(".darts-hint"),
-    back: q<HTMLButtonElement>(".darts-back"),
-  };
+  const h = makeGameHud({
+    name: "Darts",
+    catcherLabel: "Dartboard: point at the target, press, pull back and flick up to throw, or press Space",
+    hint: "Point · press, pull back, flick up to throw",
+    fields: [
+      { key: "throws", initial: "– · – · –", wide: true, live: true },
+      { key: "round", label: "Round" },
+      { key: "best", label: "Best" },
+    ],
+    onBack,
+  });
+  return { ...h, throws: h.fields.throws, round: h.fields.round, best: h.fields.best };
 }
 
 const readBest = () => {

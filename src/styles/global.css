@@ -368,8 +368,8 @@ html.is-locked .bar {
   opacity: 0;
 }
 
-/* darts: a pointer catcher over the world while playing, a score strip at the bottom, callouts above */
-.darts-catch {
+/* the loft's games (darts, hoops): a pointer catcher over the world while playing, a score strip at the bottom, callouts above */
+.game-catch {
   position: fixed;
   inset: 0;
   z-index: 44;
@@ -378,7 +378,7 @@ html.is-locked .bar {
   outline: none;
 }
 
-.darts-hud {
+.game-hud {
   position: fixed;
   left: 50%;
   bottom: max(20px, env(safe-area-inset-bottom));
@@ -394,7 +394,7 @@ html.is-locked .bar {
   border: 1px solid var(--line);
 }
 
-.darts-row {
+.game-row {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
@@ -402,22 +402,22 @@ html.is-locked .bar {
   align-items: baseline;
 }
 
-.darts-name {
+.game-name {
   color: var(--orange);
 }
 
-.darts-row b {
+.game-row b {
   font-weight: 500;
   color: var(--fg);
 }
 
-.darts-throws {
+.game-wide {
   min-width: 15ch;
   text-align: center;
   color: var(--fg);
 }
 
-.darts-callout {
+.game-callout {
   position: fixed;
   left: 50%;
   top: 16%;
@@ -440,7 +440,7 @@ html.is-locked .bar {
     transform 420ms var(--ease-out);
 }
 
-.darts-callout.is-on {
+.game-callout.is-on {
   opacity: 1;
   transform: none;
 }
