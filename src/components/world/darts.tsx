@@ -5,7 +5,7 @@ import { stage } from "../../lib/stage";
 import { sound } from "../../lib/sound";
 import { HoverBox, type HoverTarget } from "./hover";
 import { ORANGE } from "./util";
-import { makeGameHud } from "./minigame";
+import { announceResult, makeGameHud } from "./minigame";
 
 /**
  * Darts, for fun. A regulation board on the back wall right of the jukebox (bull at 1.73 m). Click it and
@@ -264,6 +264,7 @@ export function Darts() {
     hits: [] as Hit[],
     round: 0,
     best: readBest(),
+    sessionBest: 0, // best round since this game opened, for the avatar's verdict
     roundEndAt: -1,
     hud: null as ReturnType<typeof makeHud> | null,
     calloutUntil: 0,
@@ -386,6 +387,7 @@ export function Darts() {
     if (g.hits.length >= DARTS_PER_ROUND) {
       const total = g.hits.reduce((n, x) => n + x.points, 0);
       g.round++;
+      g.sessionBest = Math.max(g.sessionBest, total);
       if (total > g.best) {
         g.best = total;
         saveBest(total);
@@ -433,6 +435,7 @@ export function Darts() {
     html.classList.add("is-zoomed");
     g.hud = makeHud(stop);
     g.round = 0;
+    g.sessionBest = 0;
     startRound();
     const h = g.hud;
     const touch = matchMedia("(hover: none)").matches;
@@ -513,6 +516,8 @@ export function Darts() {
       g.hud = null;
       s.focus = null;
       html.classList.remove("is-zoomed");
+      // a round of 60 is a decent night at the pub; a half-thrown round counts what's on the board
+      if (g.round || g.hits.length) announceResult(Math.max(g.sessionBest, g.hits.reduce((n, x) => n + x.points, 0)) >= 60 ? "good" : "meh");
       toRack();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps

@@ -112,6 +112,11 @@ export function swingTracker() {
   };
 }
 
+/** How the visitor did, sent as a game closes, so the avatar can react once the camera is back on him. */
+export type GameVerdict = "good" | "meh";
+export const GAME_RESULT = "minigame:result";
+export const announceResult = (verdict: GameVerdict) => window.dispatchEvent(new CustomEvent<GameVerdict>(GAME_RESULT, { detail: verdict }));
+
 export const readNumber = (key: string) => {
   try {
     return Number(localStorage.getItem(key)) || 0;

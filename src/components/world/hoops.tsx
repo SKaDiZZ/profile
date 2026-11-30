@@ -5,7 +5,7 @@ import { stage } from "../../lib/stage";
 import { sound } from "../../lib/sound";
 import { HoverBox, type HoverTarget } from "./hover";
 import { ORANGE } from "./util";
-import { makeGameHud, readNumber, saveNumber, sayCallout, swingTracker, type GameHud } from "./minigame";
+import { announceResult, makeGameHud, readNumber, saveNumber, sayCallout, swingTracker, type GameHud } from "./minigame";
 
 /**
  * Hoops: a mini basketball hoop on the right wall, under the top of the stair. Click it and you step back to
@@ -438,6 +438,7 @@ export function Hoops() {
       g.holding = false;
       s.focus = null;
       html.classList.remove("is-zoomed");
+      if (g.shots) announceResult(g.made / g.shots >= 0.4 ? "good" : "meh");
       // the ball goes back on the floor under the hoop
       shot.current.active = false;
       shot.current.pos.copy(REST);

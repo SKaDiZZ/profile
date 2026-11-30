@@ -13,6 +13,7 @@ import { IntroLines, RevealEffect } from "./world/reveal";
 import { WallClock } from "./world/clock";
 import { Darts } from "./world/darts";
 import { Hoops } from "./world/hoops";
+import { GAME_RESULT, type GameVerdict } from "./world/minigame";
 
 /* ------------------------------------------------------------------ camera */
 
@@ -86,20 +87,32 @@ function useAnchor(name: string) {
   return p;
 }
 
-const GESTURES_IDLE = ["LookAround", "Stretch", "CheckWatch"] as const;
+const GESTURES_IDLE = ["LookAround", "CheckWatch"] as const;
 
 /* ------------------------------------------------------------ facing the visitor
  * Like a person, not a turntable: the head and chest follow the pointer all the time with the feet
  * planted, and only when the pointer has moved well away does the body turn, stepping into it (the
  * foot on the turning side lifts and steps first, the other follows). Applied on top of whatever the
  * mixer has posed this frame, rotating bones about world axes so their local axes don't matter.
+ * What he looks at: whatever the camera is up close to (the board, the hoop, the TV); else the pointer;
+ * and if the visitor goes quiet for a while, his own thoughts, glancing round until they're back.
  */
 const REST_YAW = -0.25;
 const YAW_RANGE = 0.55; // how far the pointer can pull him round, either way
 const TURN_AT = 0.32; // start a step-turn when the head would have to look further than this
+const BORED_AFTER = 8; // seconds of a still pointer (and no scrolling) before his mind wanders
+const HEAD_Y = 1.6;
+type Gaze = "pointer" | "focus" | "drift";
+type Reaction = "nod" | "shake";
 type BodyState = {
   yaw: number; from: number; to: number; t: number; dur: number; side: number;
   look: number; pitch: number; lookW: number; want: number; settled: number;
+  breathT: number; breathW: number;
+  gaze: Gaze; quiet: number; px: number; py: number; pkey: number;
+  drift: { yaw: number; pitch: number; next: number };
+  blink: boolean; // asks the eyes for a blink (on a turn, a change of gaze)
+  react: { kind: Reaction | ""; t: number };
+  pending: { kind: Reaction; wait: number } | null;
   // per bone: its pose before our offset, and the pose we left it in. The mixer only rewrites a bone when
   // its animated value changes, so a held pose would otherwise keep our offset and add it again next frame.
   touched: Map<THREE.Object3D, { base: THREE.Quaternion; applied: THREE.Quaternion }>;
@@ -114,6 +127,15 @@ const _pq = new THREE.Quaternion();
 const _q = new THREE.Quaternion();
 const easeInOut = (x: number) => (x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2);
 const bump = (x: number) => (x <= 0 || x >= 1 ? 0 : Math.sin(x * Math.PI));
+const _fwd = new THREE.Vector3();
+const _here = new THREE.Vector3();
+const rand = (a: number, b: number) => a + Math.random() * (b - a);
+// a resting breath: ~14 a minute, the inhale a little quicker than the long, easy exhale
+const BREATH = 4.3;
+const breathAt = (t: number) => {
+  const p = (t % BREATH) / BREATH;
+  return p < 0.42 ? easeInOut(p / 0.42) : 1 - easeInOut((p - 0.42) / 0.58);
+};
 
 let frameTouched: BodyState["touched"] | null = null;
 
@@ -128,7 +150,7 @@ function turnBone(bone: THREE.Object3D | undefined, axis: THREE.Vector3, angle: 
   bone.quaternion.premultiply(_q.setFromAxisAngle(_axis, angle));
 }
 
-function face3d(nodes: Record<string, THREE.Object3D>, root: THREE.Group, b: BodyState, s: ReturnType<typeof stage>, dt: number, gesturing: boolean) {
+function face3d(nodes: Record<string, THREE.Object3D>, root: THREE.Group, b: BodyState, s: ReturnType<typeof stage>, dt: number, gesturing: boolean, calm: boolean) {
   // undo last frame's offsets on any bone the mixer didn't rewrite since, then start a fresh record
   for (const [bone, rec] of b.touched) if (bone.quaternion.equals(rec.applied)) bone.quaternion.copy(rec.base);
   b.touched.clear();
@@ -139,18 +161,58 @@ function face3d(nodes: Record<string, THREE.Object3D>, root: THREE.Group, b: Bod
   frameTouched = b.touched;
   try {
     pose(nodes, root, b, s, dt, gesturing);
+    breathe(nodes, b, dt, calm);
   } finally {
     frameTouched = null;
     for (const [bone, rec] of b.touched) rec.applied.copy(bone.quaternion);
   }
 }
 
+/** Where he'd like to look: a heading (the whole turn, body and head) and a pitch (+ is up). */
+function attend(root: THREE.Group, b: BodyState, s: ReturnType<typeof stage>, dt: number) {
+  const moved = Math.abs(s.pointer.x - b.px) + Math.abs(s.pointer.y - b.py) > 0.002 || Math.abs(s.key - b.pkey) > 0.002;
+  b.px = s.pointer.x;
+  b.py = s.pointer.y;
+  b.pkey = s.key;
+  b.quiet = moved ? 0 : b.quiet + dt;
+  const gaze: Gaze = s.focus ? "focus" : b.quiet > BORED_AFTER ? "drift" : "pointer";
+  if (gaze !== b.gaze) {
+    b.gaze = gaze;
+    b.blink = true; // eyes shut for a moment as attention jumps, like people do
+    b.drift.next = rand(0.6, 1.4);
+    b.drift.yaw = 0;
+    b.drift.pitch = 0;
+  }
+  if (gaze === "focus" && s.focus) {
+    root.getWorldPosition(_here);
+    const [x, y, z] = s.focus.l;
+    const dx = x - _here.x;
+    const dz = z - _here.z;
+    return { yaw: Math.atan2(dx, dz), pitch: THREE.MathUtils.clamp(Math.atan2(y - HEAD_Y, Math.hypot(dx, dz)), -0.3, 0.3), turnAt: TURN_AT };
+  }
+  if (gaze === "drift") {
+    // a glance somewhere, a hold, another; now and then back to you, as if checking you're still there
+    b.drift.next -= dt;
+    if (b.drift.next <= 0) {
+      const back = Math.random() < 0.3;
+      b.drift.yaw = back ? 0 : rand(-0.7, 0.7);
+      b.drift.pitch = back ? 0 : rand(-0.2, 0.06); // mostly a little down, thinking
+      b.drift.next = rand(2.2, 5.5);
+      if (Math.random() < 0.6) b.blink = true;
+    }
+    return { yaw: REST_YAW + b.drift.yaw, pitch: b.drift.pitch, turnAt: 0.9 }; // glances turn the head, not the feet
+  }
+  // a quick flick of the pointer shouldn't spin him
+  return { yaw: REST_YAW + THREE.MathUtils.clamp(s.pointer.x, -1, 1) * YAW_RANGE, pitch: THREE.MathUtils.clamp(s.pointer.y, -1, 1) * 0.14, turnAt: TURN_AT };
+}
+
 function pose(nodes: Record<string, THREE.Object3D>, root: THREE.Group, b: BodyState, s: ReturnType<typeof stage>, dt: number, gesturing: boolean) {
   const k = Math.min(1, dt * 6);
-  // where he'd like to face; a quick flick of the pointer shouldn't spin him
-  b.want = REST_YAW + THREE.MathUtils.clamp(s.pointer.x, -1, 1) * YAW_RANGE;
+  const aim = attend(root, b, s, dt);
+  // the feet turn him only so far; past that he looks over his shoulder
+  b.want = THREE.MathUtils.clamp(aim.yaw, REST_YAW - 1.3, REST_YAW + 1.3);
   const gap = b.want - b.yaw;
-  b.settled = Math.abs(gap) > TURN_AT ? b.settled + dt : 0;
+  b.settled = Math.abs(gap) > aim.turnAt ? b.settled + dt : 0;
 
   // step-turn: rotate the root over the turn, the leading foot first
   let lead = 0;
@@ -161,6 +223,7 @@ function pose(nodes: Record<string, THREE.Object3D>, root: THREE.Group, b: BodyS
     b.side = Math.sign(gap); // + turns to his left (he faces +z, his left is +x)
     b.dur = 0.55 + Math.abs(gap) * 0.7;
     b.t = 0;
+    if (Math.random() < 0.8) b.blink = true;
   }
   if (b.t >= 0) {
     b.t += dt;
@@ -193,17 +256,72 @@ function pose(nodes: Record<string, THREE.Object3D>, root: THREE.Group, b: BodyS
     turnBone(foot, _legAxis, 0.38 * lift);
   }
 
-  // head and chest look the rest of the way, and up/down a little with the pointer
+  // head and chest look the rest of the way, and up/down a little
   b.lookW += ((gesturing ? 0.35 : 1) - b.lookW) * Math.min(1, dt * 3);
-  const look = THREE.MathUtils.clamp(b.want - b.yaw, -0.75, 0.75) * b.lookW;
-  const pitch = THREE.MathUtils.clamp(-s.pointer.y, -1, 1) * 0.14 * b.lookW;
+  const look = THREE.MathUtils.clamp(aim.yaw - b.yaw, -0.75, 0.75) * b.lookW;
+  const pitch = aim.pitch * b.lookW;
   b.look += (look - b.look) * k;
   b.pitch += (pitch - b.pitch) * k;
   const share: [string, number][] = [["Spine", 0.1], ["Spine1", 0.12], ["Spine2", 0.18], ["Neck", 0.25], ["Head", 0.35]];
   for (const [name, w] of share) turnBone(nodes[name], UP, b.look * w);
   turnBone(nodes.Neck, _right, b.pitch * 0.4);
   turnBone(nodes.Head, _right, b.pitch * 0.6);
+  react(nodes, b, s, dt);
 }
+
+/** After a game, once the camera is back on him: a nod for a good one, a shake and a shrug for the rest. */
+function react(nodes: Record<string, THREE.Object3D>, b: BodyState, s: ReturnType<typeof stage>, dt: number) {
+  if (b.pending && !s.focus) {
+    b.pending.wait -= dt;
+    b.quiet = 0; // he's looking at you for this
+    if (b.pending.wait <= 0) {
+      b.react = { kind: b.pending.kind, t: 0 };
+      b.pending = null;
+      b.blink = true;
+    }
+  }
+  if (!b.react.kind) return;
+  b.react.t += dt;
+  _fwd.set(Math.sin(b.yaw), 0, Math.cos(b.yaw));
+  if (b.react.kind === "nod") {
+    // two nods, the second smaller
+    const p = b.react.t / 0.95;
+    if (p >= 1) return void (b.react.kind = "");
+    const dip = 0.5 - 0.5 * Math.cos(p * Math.PI * 4);
+    const a = -0.15 * dip * (1 - p * 0.45);
+    turnBone(nodes.Neck, _right, a * 0.4);
+    turnBone(nodes.Head, _right, a * 0.6);
+  } else {
+    // a slow, rueful shake that dies away, the head dipping a little, the shoulders up and down
+    const p = b.react.t / 1.5;
+    if (p >= 1) return void (b.react.kind = "");
+    const a = 0.17 * Math.sin(p * Math.PI * 5) * (1 - p) * Math.min(1, p * 6);
+    turnBone(nodes.Neck, UP, a * 0.4);
+    turnBone(nodes.Head, UP, a * 0.6);
+    turnBone(nodes.Head, _right, -0.07 * bump(p));
+    const shrug = 0.12 * bump(Math.min(1, p * 1.6));
+    turnBone(nodes.LeftShoulder, _fwd, shrug);
+    turnBone(nodes.RightShoulder, _fwd, -shrug);
+  }
+}
+/** Standing still, the chest rises and the shoulders lift a touch with each breath; the neck takes the
+ * tilt back out so the head stays level. Fades out for gestures and the groove. */
+function breathe(nodes: Record<string, THREE.Object3D>, b: BodyState, dt: number, calm: boolean) {
+  b.breathT += dt;
+  b.breathW += ((calm ? 1 : 0) - b.breathW) * Math.min(1, dt * 1.5);
+  const v = breathAt(b.breathT) * b.breathW;
+  if (v < 1e-4) return;
+  _right.set(-Math.cos(b.yaw), 0, Math.sin(b.yaw));
+  _fwd.set(Math.sin(b.yaw), 0, Math.cos(b.yaw));
+  turnBone(nodes.Spine, _right, 0.006 * v);
+  turnBone(nodes.Spine1, _right, 0.014 * v);
+  turnBone(nodes.Spine2, _right, 0.02 * v);
+  turnBone(nodes.Neck, _right, -0.018 * v);
+  turnBone(nodes.Head, _right, -0.022 * v);
+  turnBone(nodes.LeftShoulder, _fwd, 0.035 * v);
+  turnBone(nodes.RightShoulder, _fwd, -0.035 * v);
+}
+
 const GESTURES_CLICK = ["Wave", "LookAround"] as const;
 
 function Avatar({ src }: { src: string }) {
@@ -223,10 +341,13 @@ function Avatar({ src }: { src: string }) {
   const shadow = useMemo(() => radialTexture("rgba(0,0,0,0.7)", "rgba(0,0,0,0.28)"), []);
   const [hover, setHover] = useState<HoverTarget>(null);
   const brain = useRef({ base: "Idle", busy: "", returning: false, next: 9, lastGesture: "" });
-  const body = useRef<BodyState>({ yaw: REST_YAW, from: REST_YAW, to: REST_YAW, t: -1, dur: 0.7, side: 1, look: 0, pitch: 0, lookW: 1, want: REST_YAW, settled: 0, touched: new Map() });
+  const body = useRef<BodyState>({ yaw: REST_YAW, from: REST_YAW, to: REST_YAW, t: -1, dur: 0.7, side: 1, look: 0, pitch: 0, lookW: 1, want: REST_YAW, settled: 0, breathT: 0, breathW: 1,
+    gaze: "pointer", quiet: 0, px: 0, py: 0, pkey: 0, drift: { yaw: 0, pitch: 0, next: 0 },
+    blink: false, react: { kind: "", t: 0 }, pending: null, touched: new Map(),
+  });
   // eyes: the scan's eyes read half closed, so "EyesOpen" holds them a little wider; "Blink" blinks
   const face = useRef<THREE.SkinnedMesh>(null);
-  const eyes = useRef({ nextBlink: 2.5, t: -1, double: false });
+  const eyes = useRef({ nextBlink: 2.5, t: -1, double: false, since: 9 });
 
   // a one-shot gesture over the base loop (Idle, or Groove while music plays)
   const gesture = (name: string) => {
@@ -255,8 +376,16 @@ function Avatar({ src }: { src: string }) {
     }
     // say hello when the visitor steps in
     const hello = () => setTimeout(() => gesture("Wave"), 900);
+    // how the visitor did at darts or hoops: he reacts once the camera has flown back to him
+    const result = (e: Event) => {
+      body.current.pending = { kind: (e as CustomEvent<GameVerdict>).detail === "good" ? "nod" : "shake", wait: 1.3 };
+    };
     window.addEventListener("world:entered", hello);
-    return () => window.removeEventListener("world:entered", hello);
+    window.addEventListener(GAME_RESULT, result);
+    return () => {
+      window.removeEventListener("world:entered", hello);
+      window.removeEventListener(GAME_RESULT, result);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [actions, mixer]);
 
@@ -272,8 +401,13 @@ function Avatar({ src }: { src: string }) {
       let blink = 0;
       if (!s.reduced) {
         e.nextBlink -= dt;
-        if (e.nextBlink <= 0 && e.t < 0) {
+        e.since += dt;
+        // a blink asked for by a turn or a change of gaze (unless one has only just happened)
+        const asked = body.current.blink && e.since > 0.8;
+        body.current.blink = false;
+        if ((e.nextBlink <= 0 || asked) && e.t < 0) {
           e.t = 0;
+          e.since = 0;
           e.double = Math.random() < 0.2;
           e.nextBlink = 2 + Math.random() * 4;
         }
@@ -299,7 +433,7 @@ function Avatar({ src }: { src: string }) {
       inf[dict.EyesOpen] = 0.75 * (1 - blink);
     }
     const b = brain.current;
-    face3d(nodes, group.current, body.current, s, dt, !!b.busy);
+    face3d(nodes, group.current, body.current, s, dt, !!b.busy, !b.busy && b.base === "Idle");
     if (s.reduced) return;
     // hand back to the base loop half a second before the gesture ends, while it still plays, so the
     // weights always sum to 1; the gestures are baked on the idle's own timeline, so resuming the idle
