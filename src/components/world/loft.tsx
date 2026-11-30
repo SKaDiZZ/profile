@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
+import { useFrame, useLoader, useThree, type ThreeEvent } from "@react-three/fiber";
 import { useGLTF } from "@react-three/drei";
 import * as THREE from "three";
+import { KTX2Loader } from "three/examples/jsm/loaders/KTX2Loader.js";
 import { stage } from "../../lib/stage";
 import { sound } from "../../lib/sound";
 import { BULB_GLOW, GLOW, WARM_GLOW } from "./util";
@@ -92,11 +93,30 @@ const tagOf = (o: THREE.Object3D | null): string | null => {
   return null;
 };
 
+/*
+ * The baked lighting, one atlas per material group, as KTX2 (Basis ETC1S, made by scripts/ktx-bakes.mjs):
+ * it stays block-compressed on the GPU (~8-21 MB an atlas, not 64 MB of RGBA) and brings its own mipmaps.
+ * Phones and low-memory devices get the 2048 px set; everything else the 4096 px one. The transcoder
+ * (public/basis/) is copied from the three package, so the two always match.
+ */
+const BASE = import.meta.env.BASE_URL.replace(/\/?$/, "/");
+const BAKE_GROUPS = ["ARCH", "FURN", "PROPS"] as const;
+const BAKE_SET = (() => {
+  const coarse = window.matchMedia("(pointer: coarse)").matches;
+  const memory = (navigator as Navigator & { deviceMemory?: number }).deviceMemory;
+  return coarse || (memory !== undefined && memory <= 4) ? "-2k" : "";
+})();
+const BAKE_URLS = BAKE_GROUPS.map((g) => `${BASE}models/bake_${g}${BAKE_SET}.ktx2`);
+
 type LoftProps = { src: string; frames: FrameCard[]; logos: LogoCard[]; labels: Record<string, string> };
 
 export function Loft({ src, frames, logos, labels }: LoftProps) {
   const { scene } = useGLTF(src, false, true);
   const { gl } = useThree();
+  const bakes = useLoader(KTX2Loader, BAKE_URLS, (loader) => {
+    loader.setTranscoderPath(`${BASE}basis/`);
+    loader.detectSupport(gl); // (it already skips the ETC/ASTC that Mesa emulates on desktop Linux)
+  });
   const hovered = useRef<string | null>(null);
   const [target, setTarget] = useState<HoverTarget>(null);
 
@@ -128,8 +148,13 @@ export function Loft({ src, frames, logos, labels }: LoftProps) {
       const mat = m.material as THREE.MeshStandardMaterial;
       const name = m.name;
       if (mat.name.startsWith("BAKED_")) {
-        if (mat.map) mat.map.anisotropy = aniso;
-        m.material = new THREE.MeshBasicMaterial({ map: mat.map, toneMapped: false, side: THREE.DoubleSide });
+        const map = bakes[BAKE_GROUPS.indexOf(mat.name.slice(6) as (typeof BAKE_GROUPS)[number])] ?? null;
+        if (map) {
+          map.anisotropy = aniso;
+          map.colorSpace = THREE.SRGBColorSpace;
+          map.flipY = false; // glTF UVs: v runs top-down, as the atlas rows are stored
+        }
+        m.material = new THREE.MeshBasicMaterial({ map, toneMapped: false, side: THREE.DoubleSide });
       } else if (name.startsWith("SCREEN_")) {
         // DeskScreen (screen.tsx) puts the video on it
         m.material = new THREE.MeshBasicMaterial({ color: 0x000000, toneMapped: false });
@@ -215,7 +240,7 @@ export function Loft({ src, frames, logos, labels }: LoftProps) {
     const hoverBoxes = new Map<string, THREE.Box3>();
     if (screens[0]) hoverBoxes.set(screens[0].name, padBox(new THREE.Box3().setFromPoints(screenPlane(screens[0]).corners), 0.03, 0.1));
     return { screens, steps, pickables, leds, logoMeshes, jukeTubes, jukeBox, hoverBoxes };
-  }, [scene, gl, frames, logos]);
+  }, [scene, gl, bakes, frames, logos]);
 
   // brighten whatever the pointer is over
   const setHighlight = (tag: string | null, on: boolean) => {

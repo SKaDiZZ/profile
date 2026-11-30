@@ -42,7 +42,13 @@ npx @gltf-transform/cli optimize public/models/loft.raw.glb public/models/loft.g
   --compress meshopt --texture-compress webp --texture-size 4096 \
   --join false --flatten false --instance false --palette false --simplify false --prune false
 rm public/models/loft.raw.glb
+node scripts/ktx-bakes.mjs   # bakes -> public/models/bake_*.ktx2 (4096 + 2048 px); takes them out of loft.glb
 ```
+
+The baked lighting ships as KTX2 (Basis ETC1S), not inside the GLB: it stays compressed on the GPU (~67 MB for
+the three atlases instead of ~270 MB as RGBA) and brings its own mipmaps. Phones and low-memory devices load the
+2048 px set. `scripts/ktx-bakes.mjs` needs `basisu` (`pacman -S basis-universal`); the transcoder in
+`public/basis/` is copied from `node_modules/three/examples/jsm/libs/basis/`: copy it again after upgrading three.
 
 The avatar's gestures (wave, look around, stretch, check watch, groove) and the clips for his errands round the
 loft (walk, sit down, sit, stand up, bent over the desk) are hand-keyed on its rig by

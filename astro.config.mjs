@@ -23,6 +23,7 @@ export default defineConfig({
         "react/jsx-dev-runtime",
         "three",
         "three/examples/jsm/utils/SkeletonUtils.js",
+        "three/examples/jsm/loaders/KTX2Loader.js",
         "@react-three/fiber",
         "@react-three/drei",
         "@react-three/postprocessing",

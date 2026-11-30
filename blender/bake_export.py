@@ -6,7 +6,7 @@ Run after build_loft.py:  blender -b blender/loft.blend -P blender/bake_export.p
 Bakes Cycles COMBINED light (diffuse + emission, no view-dependent gloss: the
 'flat' look) into three atlases, swaps every baked object onto one unlit-ready
 material per atlas, and exports public/models/loft.glb (compress it afterwards
-with gltf-transform, see README).
+with gltf-transform, then move the bakes to KTX2 with scripts/ktx-bakes.mjs; see README).
 """
 
 import os
