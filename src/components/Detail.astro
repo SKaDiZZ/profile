@@ -5,7 +5,7 @@
 import { singles, experience } from "../data/profile";
 
 interface Props {
-  origin: { year: string; title: string; titleBs: string; note?: string; image?: string; alt?: string }[];
+  origin: { year: string; title: string; note?: string; image?: string; alt?: string }[];
 }
 const { origin } = Astro.props;
 const data = {
@@ -205,8 +205,8 @@ const data = {
 <script>
   import { sound, TRACKS } from "../lib/sound";
 
-  type Project = { id: string; name: string; nameBs: string; client: string; years: string; role: string; summary: string; points: string[]; stack: string[]; url?: string };
-  type Moment = { year: string; title: string; titleBs: string; note?: string; image?: string; alt?: string };
+  type Project = { id: string; name: string; client: string; years: string; role: string; summary: string; points: string[]; stack: string[]; url?: string };
+  type Moment = { year: string; title: string; note?: string; image?: string; alt?: string };
   type Job = { company: string; role: string; type: string; place: string; start: string; end: string; points: string[] };
   type Open = { kind: "project"; id: string } | { kind: "origin"; index: number } | { kind: "career"; index: number } | { kind: "jukebox" };
 
@@ -277,7 +277,6 @@ const data = {
         ${m.image ? `<img class="d-img" src="${esc(m.image)}" alt="${esc(m.alt ?? "")}" />` : ""}
         <h2 id="detail-title">${esc(m.year)}</h2>
         <p class="d-sub">${esc(m.title)}</p>
-        <p class="mono muted" lang="bs">${esc(m.titleBs)}</p>
         ${m.note ? `<p class="d-lead">${esc(m.note)}</p>` : ""}
         ${nav(o.index, data.origin.length)}`;
     } else {

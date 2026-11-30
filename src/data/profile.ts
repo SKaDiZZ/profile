@@ -8,9 +8,8 @@ export const person = {
   handle: "SKaDiZZ",
   title: "Senior Software Developer",
   focus: "Frontend & 3D Web",
-  titleBs: "Senior softverski developer · Frontend i 3D web",
   location: "Sarajevo, Bosnia and Herzegovina",
-  locationShort: "Sarajevo, BiH",
+  locationShort: "Sarajevo, Bosnia",
   email: "akirapowered@gmail.com",
   phone: "+387 66 800 701",
   phoneHref: "tel:+38766800701",
@@ -166,7 +165,6 @@ export const experience: Job[] = [
 export type Single = {
   id: string;
   name: string;
-  nameBs: string;
   client: string;
   years: string;
   role: string;
@@ -182,7 +180,6 @@ export const singles: Single[] = [
   {
     id: "obsphera",
     name: "Obsphera.ai",
-    nameBs: "Fotografije u 3D",
     client: "OVRLAY Labs",
     years: "2023 – 2025",
     role: "Led a team of 5 · idea to launch in 6 months",
@@ -202,7 +199,6 @@ export const singles: Single[] = [
   {
     id: "insurance",
     name: "Configurable insurance platform",
-    nameBs: "Jedan kod, sedam klijenata",
     client: "Toni Digital",
     years: "2025 – now",
     role: "Senior Software Developer",
@@ -220,7 +216,6 @@ export const singles: Single[] = [
   {
     id: "roarington",
     name: "Classic Car Metaland",
-    nameBs: "Virtuelni salon klasika",
     client: "Roarington · via OVRLAY Labs",
     years: "2023 – 2025",
     role: "Built the first Metaland",
@@ -238,7 +233,6 @@ export const singles: Single[] = [
   {
     id: "weown",
     name: "WeOwn blockchain platform",
-    nameBs: "Fintech na blockchainu",
     client: "WeOwn",
     years: "2019 – 2023",
     role: "Senior Frontend Engineer",
@@ -295,7 +289,6 @@ export const languages = [
 export type Memory = {
   year: string;
   title: string;
-  titleBs: string;
   note?: string;
   image?: "sarajevo" | "qhello" | "pascal" | "cetvrtagim" | "ffs" | "samiriadela" | "baby" | "samirikerim";
   alt?: string;
@@ -303,16 +296,16 @@ export type Memory = {
 
 // Side B: the origin story, oldest first.
 export const origin: Memory[] = [
-  { year: "1984", title: "Born in Sarajevo", titleBs: "Rođen u Sarajevu", image: "sarajevo", alt: "Painted illustration of the Sarajevo City Hall, Vijećnica" },
-  { year: "1998", title: "First program, in QBasic", titleBs: "Prvi program", note: "PRINT \"Hello World\". It worked, and that was that.", image: "qhello", alt: "QBasic editor showing PRINT \"Hello World\"" },
-  { year: "2001–03", title: "Pascal, on the school team", titleBs: "Takmičenja u Pascalu", note: "Three years competing in programming for my high school.", image: "pascal", alt: "Turbo Pascal source code on a blue editor screen" },
-  { year: "2003", title: "Graduated from Četvrta gimnazija Ilidža", titleBs: "Matura", image: "cetvrtagim", alt: "Painted illustration of Četvrta gimnazija Ilidža" },
-  { year: "2004", title: "My first web page", titleBs: "Prva web stranica", note: "For a local business. HTML, CSS and a little JavaScript, then a small design studio with a school friend." },
-  { year: "2005–12", title: "akirapowered.com", titleBs: "Teme i pluginovi", note: "Free and premium WordPress and e107 themes and plugins. It taught me the craft and brought friends from all over the world." },
-  { year: "2008", title: "First remote job, for a Canadian company", titleBs: "Prvi posao na daljinu", note: "Sudo Host Inc. The start of 18 years of shipping for the web." },
-  { year: "2010", title: "Master's degree, University of Sarajevo", titleBs: "Magistar književnosti", note: "Bosnian Language and Literature. Words and code, both.", image: "ffs", alt: "Painted illustration of the University of Sarajevo Faculty of Philosophy" },
-  { year: "2013", title: "Married", titleBs: "Vjenčanje", image: "samiriadela", alt: "Painted portrait of Samir and his wife" },
-  { year: "2014", title: "Became a father", titleBs: "Postao sam otac", image: "baby", alt: "Painted portrait of Samir holding his newborn child" },
-  { year: "2017–19", title: "virtuooza.com", titleBs: "Tutorijali", note: "I learned everything online from people who shared, so I wrote tutorials for the next generation." },
-  { year: "Today", title: "Still building, with company", titleBs: "I dalje gradim", image: "samirikerim", alt: "Painted portrait of Samir and Kerim at a desk" },
+  { year: "1984", title: "Born in Sarajevo", image: "sarajevo", alt: "Painted illustration of the Sarajevo City Hall, Vijećnica" },
+  { year: "1998", title: "First program, in QBasic", note: "PRINT \"Hello World\". It worked, and that was that.", image: "qhello", alt: "QBasic editor showing PRINT \"Hello World\"" },
+  { year: "2001–03", title: "Pascal, on the school team", note: "Three years competing in programming for my high school.", image: "pascal", alt: "Turbo Pascal source code on a blue editor screen" },
+  { year: "2003", title: "Graduated from Četvrta gimnazija Ilidža", image: "cetvrtagim", alt: "Painted illustration of Četvrta gimnazija Ilidža" },
+  { year: "2004", title: "My first web page", note: "For a local business. HTML, CSS and a little JavaScript, then a small design studio with a school friend." },
+  { year: "2005–12", title: "akirapowered.com", note: "Free and premium WordPress and e107 themes and plugins. It taught me the craft and brought friends from all over the world." },
+  { year: "2008", title: "First remote job, for a Canadian company", note: "Sudo Host Inc. The start of 18 years of shipping for the web." },
+  { year: "2010", title: "Master's degree, University of Sarajevo", note: "Bosnian Language and Literature. Words and code, both.", image: "ffs", alt: "Painted illustration of the University of Sarajevo Faculty of Philosophy" },
+  { year: "2013", title: "Married", image: "samiriadela", alt: "Painted portrait of Samir and his wife" },
+  { year: "2014", title: "Became a father", image: "baby", alt: "Painted portrait of Samir holding his newborn child" },
+  { year: "2017–19", title: "virtuooza.com", note: "I learned everything online from people who shared, so I wrote tutorials for the next generation." },
+  { year: "Today", title: "Still building, with company", image: "samirikerim", alt: "Painted portrait of Samir and Kerim at a desk" },
 ];

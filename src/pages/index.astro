@@ -23,7 +23,6 @@ const originCards = await Promise.all(
   origin.map(async (m) => ({
     year: m.year,
     title: m.title,
-    titleBs: m.titleBs,
     note: m.note,
     alt: m.alt,
     image: m.image ? (await getImage({ src: images[m.image], width: 640, format: "webp" })).src : undefined,
@@ -209,7 +208,6 @@ const down = "M12 4.5v15 M6.5 14l5.5 5.5 5.5-5.5";
             <li class="moment" data-origin={i}>
               <span class="moment-year">{m.year}</span>
               <h3>{m.title}</h3>
-              <p class="mono muted" lang="bs">{m.titleBs}</p>
               {m.note && <p class="moment-note muted">{m.note}</p>}
               {m.image && (
                 <Image class="moment-img" src={images[m.image]} alt={m.alt ?? ""} widths={[160, 320]} sizes="160px" loading="lazy" />
