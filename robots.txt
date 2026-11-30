@@ -1,2 +1,4 @@
 User-agent: *
-Disallow: 
+Allow: /
+
+Sitemap: https://skadizz.github.io/profile/sitemap-index.xml

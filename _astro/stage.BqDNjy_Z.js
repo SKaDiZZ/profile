@@ -1,0 +1,1 @@
+var e=[`Reading corner`,`Work table`,`Shelf`,`Stairs`,`Gallery`,`Window`],t=[0,1,2,3,3,4,5];function n(){return window.__stage||(window.__stage={key:0,hoverNode:-1,pointer:{x:0,y:0},reduced:window.matchMedia(`(prefers-reduced-motion: reduce)`).matches,focus:null}),window.__stage}var r=e=>t[Math.max(0,Math.min(t.length-1,Math.round(e)))];export{n,r,e as t};
