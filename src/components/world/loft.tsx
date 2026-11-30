@@ -13,7 +13,8 @@ import { DeskScreen, SCREEN_VIDEO_TITLE, screenPlane } from "./screen";
 export type FrameCard = { year: string; title: string; image?: string };
 /** A company logo framed on the stair wall; `job` is its index in the career list. */
 export type LogoCard = { image: string; job: number };
-export type LoftKey = { p: THREE.Vector3; l: THREE.Vector3 };
+/** `portrait`: a pose of its own for tall screens, used instead of the rig's generic step back. */
+export type LoftKey = { p: THREE.Vector3; l: THREE.Vector3; portrait?: { p: THREE.Vector3; l: THREE.Vector3 } };
 
 /** Camera keyframes authored in Blender (CAM_n / LOOK_n), filled once the loft loads. */
 export const loftKeys: LoftKey[] = [];
@@ -211,23 +212,21 @@ export function Loft({ src, frames, logos, labels }: LoftProps) {
 
     // camera keyframes and anchors authored in Blender
     loftKeys.length = 0;
-    // stops reframed since the last bake, in three.js coords (also updated in build_loft.py)
-    const REFRAMED: Record<number, [THREE.Vector3Tuple, THREE.Vector3Tuple]> = {
-      3: [[-0.2, 3.0, 6.6], [6.0, 3.0, 4.15]],
-      6: [[-4.3, 2.6, 0.6], [-14.0, 1.7, -0.4]], // contact (was key 7 before references went)
+    // tall screens: stops with a pose of their own instead of the rig's generic step back (three.js coords)
+    // career: a tighter look at the stair and logos, above the text, with the wall's open end out of frame
+    const PORTRAIT: Record<number, [THREE.Vector3Tuple, THREE.Vector3Tuple]> = {
+      3: [[-2.0, 2.75, 5.5], [6.0, 1.4, 1.0]],
     };
     for (let i = 0; ; i++) {
       const c = scene.getObjectByName(`CAM_${i}`);
       const l = scene.getObjectByName(`LOOK_${i}`);
       if (!c || !l) break;
-      loftKeys.push({ p: c.getWorldPosition(new THREE.Vector3()), l: l.getWorldPosition(new THREE.Vector3()) });
-    }
-    for (const [i, [p, l]] of Object.entries(REFRAMED)) {
-      const k = loftKeys[Number(i)];
-      if (k) {
-        k.p.set(...p);
-        k.l.set(...l);
-      }
+      const pose = PORTRAIT[i];
+      loftKeys.push({
+        p: c.getWorldPosition(new THREE.Vector3()),
+        l: l.getWorldPosition(new THREE.Vector3()),
+        portrait: pose && { p: new THREE.Vector3(...pose[0]), l: new THREE.Vector3(...pose[1]) },
+      });
     }
 
     scene.traverse((o) => {

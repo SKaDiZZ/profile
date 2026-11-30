@@ -6,7 +6,7 @@ import * as THREE from "three";
 import * as SkeletonUtils from "three/examples/jsm/utils/SkeletonUtils.js";
 import { stage, stationOf } from "../lib/stage";
 import { sound } from "../lib/sound";
-import { Loft, loftAnchors, loftKeys, type FrameCard, type LogoCard } from "./world/loft";
+import { Loft, loftAnchors, loftKeys, type FrameCard, type LoftKey, type LogoCard } from "./world/loft";
 import { radialTexture, smooth } from "./world/util";
 import { HoverBox, type HoverTarget } from "./world/hover";
 import { IntroLines, RevealEffect } from "./world/reveal";
@@ -30,6 +30,8 @@ function CameraRig() {
   const look = useRef(new THREE.Vector3().copy(FALLBACK[0].l));
   const tp = useMemo(() => new THREE.Vector3(), []);
   const tl = useMemo(() => new THREE.Vector3(), []);
+  const tpj = useMemo(() => new THREE.Vector3(), []);
+  const tlj = useMemo(() => new THREE.Vector3(), []);
   const away = useMemo(() => new THREE.Vector3(), []);
   const snapped = useRef(false);
 
@@ -52,14 +54,25 @@ function CameraRig() {
     const i = Math.floor(k);
     const j = Math.min(keys.length - 1, i + 1);
     const f = smooth(0, 1, k - i);
-    tp.lerpVectors(keys[i].p, keys[j].p, f);
-    tl.lerpVectors(keys[i].l, keys[j].l, f);
-    // portrait screens: step back so the subject fits above the text
-    if (size.width < size.height) {
-      away.copy(tp).sub(tl).normalize();
-      tp.addScaledVector(away, 1.1);
-      tl.y -= 0.35;
-    }
+    const tall = size.width < size.height;
+    // portrait screens: step back so the subject fits above the text, or take the key's own portrait pose
+    const pose = (key: LoftKey, p: THREE.Vector3, l: THREE.Vector3) => {
+      if (tall && key.portrait) {
+        p.copy(key.portrait.p);
+        l.copy(key.portrait.l);
+        return;
+      }
+      p.copy(key.p);
+      l.copy(key.l);
+      if (tall) {
+        p.addScaledVector(away.copy(p).sub(l).normalize(), 1.1);
+        l.y -= 0.35;
+      }
+    };
+    pose(keys[i], tp, tl);
+    pose(keys[j], tpj, tlj);
+    tp.lerp(tpj, f);
+    tl.lerp(tlj, f);
     if (!s.reduced) {
       tp.x += s.pointer.x * 0.18;
       tp.y += s.pointer.y * 0.1;

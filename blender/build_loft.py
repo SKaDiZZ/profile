@@ -762,16 +762,28 @@ def build():
     cols, rows = 4, 4
     cw = (sx1 - sx0) / cols
     rh = 0.8
+    # the slanted glazing comes down over the left column: it stops at the third board (LOW_ROWS cubbies tall),
+    # the rest of the frame stands a column in, so nothing runs up through the glass
+    LOW_ROWS = 2
+    sx0_hi = sx0 + cw
+
+    def left_of(r):
+        return sx0 if r <= LOW_ROWS else sx0_hi
+
     for r in range(rows + 1):
         z = 0.15 + r * rh
-        box(f"shelf_board_{r}", (sx1 - sx0, sh_d, 0.035), ((sx0 + sx1) / 2, sy_, z), F["walnut"], "FURN", bevel=0.003)
+        bx0 = left_of(r)
+        box(f"shelf_board_{r}", (sx1 - bx0, sh_d, 0.035), ((bx0 + sx1) / 2, sy_, z), F["walnut"], "FURN", bevel=0.003)
         if r > 0:
-            box(f"GLOW_shelf_{r}", (sx1 - sx0 - 0.1, 0.012, 0.01), ((sx0 + sx1) / 2, sy_ - sh_d / 2 + 0.04, z - 0.028), G["led"], "GLOW", bevel=0)
+            box(f"GLOW_shelf_{r}", (sx1 - bx0 - 0.1, 0.012, 0.01), ((bx0 + sx1) / 2, sy_ - sh_d / 2 + 0.04, z - 0.028), G["led"], "GLOW", bevel=0)
     for c in range(cols + 1):
         x = sx0 + c * cw
+        ph_ = (LOW_ROWS if c == 0 else rows) * rh + 0.2
         for yy in (sy_ - sh_d / 2 + 0.02, sy_ + sh_d / 2 - 0.02):
-            box(f"shelf_post_{c}_{yy:.2f}", (0.03, 0.03, rows * rh + 0.2), (x, yy, 0.1 + (rows * rh + 0.2) / 2), F["metal"], "FURN", bevel=0)
-    box("shelf_backpanel", (sx1 - sx0, 0.02, rows * rh), ((sx0 + sx1) / 2, y1 - 0.012, 0.15 + rows * rh / 2), F["backpanel"], "FURN", bevel=0)
+            box(f"shelf_post_{c}_{yy:.2f}", (0.03, 0.03, ph_), (x, yy, 0.1 + ph_ / 2), F["metal"], "FURN", bevel=0)
+    low_h, hi_h = LOW_ROWS * rh, (rows - LOW_ROWS) * rh
+    box("shelf_backpanel", (sx1 - sx0, 0.02, low_h), ((sx0 + sx1) / 2, y1 - 0.012, 0.15 + low_h / 2), F["backpanel"], "FURN", bevel=0)
+    box("shelf_backpanel_top", (sx1 - sx0_hi, 0.02, hi_h), ((sx0_hi + sx1) / 2, y1 - 0.012, 0.15 + low_h + hi_h / 2), F["backpanel"], "FURN", bevel=0)
 
     def cubby(c, r):
         return sx0 + (c + 0.5) * cw, sy_, 0.15 + r * rh + 0.02
@@ -793,6 +805,8 @@ def build():
             cyl(f"PRJ_weown_link_{i}", 0.011, 0.06, (x - 0.095 + i * 0.19, y, z + 0.075), P["chrome"], "PROPS", rot=(0, math.pi / 2, 0), verts=8)
     for c in range(cols):
         for r in (0, 1, 3):
+            if c == 0 and r > LOW_ROWS:
+                continue  # no cubby there: under the glazing
             x, y, z = cubby(c, r)
             kind = (c + r) % 3
             if kind == 0:
@@ -872,7 +886,7 @@ def build():
         ((0.7, -6.4, 1.65), (0.9, 0.2, 1.45)),    # 0 hero: the loft, Samir by the sofa
         ((0.0, -0.9, 1.8), (1.25, 3.7, 1.0)),     # 1 about: desk monitor right of the panel, jukebox at the edge
         ((-1.2, -0.9, 1.7), (-4.6, 4.0, 1.5)),    # 2 work: shelf wall
-        ((-0.2, -6.6, 3.0), (6.0, -4.15, 3.0)),   # 3 career: stair + all six logos left of the panel
+        ((0.75, -5.0, 2.4), (6.0, 2.25, 2.3)),    # 3 career: deep along the stair wall, logos right of the panel
         ((3.4, -3.6, 5.1), (-1.6, 1.6, 0.6)),     # 4 toolkit: over the whole loft from up front
         ((2.9, -1.6, 4.5), (1.35, 4.0, 4.55)),    # 5 origin: gallery over the bed
         ((-4.3, -0.6, 2.6), (-14.0, 0.4, 1.7)),   # 6 contact: at the glass, looking down at the city
@@ -919,9 +933,11 @@ def preview(out_dir):
     cam = bpy.data.objects.new("PreviewCam", cam_data)
     scn.collection.objects.link(cam)
     scn.camera = cam
-    for i in range(8):
+    for i in range(32):
         c = bpy.data.objects.get(f"CAM_{i}")
         l = bpy.data.objects.get(f"LOOK_{i}")
+        if not c or not l:
+            break
         cam.location = c.location
         cam.rotation_euler = (l.location - c.location).to_track_quat("-Z", "Y").to_euler()
         scn.render.filepath = os.path.join(out_dir, f"key_{i}.png")
