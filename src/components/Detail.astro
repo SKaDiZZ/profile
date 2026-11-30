@@ -1,17 +1,19 @@
 ---
 // The "read more" drawer: opened by clicking things in the loft
-// (shelf objects, gallery frames, stair steps). Not a modal: the page keeps
+// (shelf objects and photos, gallery frames, stair steps). Not a modal: the page keeps
 // scrolling behind it, Esc or the close button puts it away.
-import { singles, experience } from "../data/profile";
+import { singles, experience, shelfPhotos } from "../data/profile";
 
 interface Props {
   origin: { year: string; title: string; note?: string; image?: string; alt?: string }[];
 }
 const { origin } = Astro.props;
+const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
 const data = {
   projects: Object.fromEntries(singles.map((s) => [s.id, s])),
   origin,
   career: experience,
+  photos: shelfPhotos.map((p) => ({ ...p, src: `${base}images/shelf/${p.src}` })),
 };
 ---
 
@@ -115,6 +117,10 @@ const data = {
     background: #e9e1d2;
     padding: 18px;
   }
+  .detail-body :global(.d-photo) {
+    max-height: 440px;
+    padding: 10px;
+  }
   .detail-body :global(.chips) {
     display: flex;
     flex-wrap: wrap;
@@ -208,12 +214,19 @@ const data = {
   type Project = { id: string; name: string; client: string; years: string; role: string; summary: string; points: string[]; stack: string[]; url?: string };
   type Moment = { year: string; title: string; note?: string; image?: string; alt?: string };
   type Job = { company: string; role: string; type: string; place: string; start: string; end: string; points: string[] };
-  type Open = { kind: "project"; id: string } | { kind: "origin"; index: number } | { kind: "career"; index: number } | { kind: "jukebox" };
+  type Photo = { src: string; caption: string; alt: string };
+  type Open =
+    | { kind: "project"; id: string }
+    | { kind: "origin"; index: number }
+    | { kind: "photo"; index: number }
+    | { kind: "career"; index: number }
+    | { kind: "jukebox" };
 
   const data = JSON.parse(document.getElementById("detail-data")!.textContent!) as {
     projects: Record<string, Project>;
     origin: Moment[];
     career: Job[];
+    photos: Photo[];
   };
   const el = document.getElementById("detail")!;
   const body = document.getElementById("detail-body")!;
@@ -279,6 +292,15 @@ const data = {
         <p class="d-sub">${esc(m.title)}</p>
         ${m.note ? `<p class="d-lead">${esc(m.note)}</p>` : ""}
         ${nav(o.index, data.origin.length)}`;
+    } else if (o.kind === "photo") {
+      const p = data.photos[o.index];
+      if (!p) return false;
+      kicker.textContent = `Shelf · photo ${o.index + 1} of ${data.photos.length}`;
+      body.innerHTML = `
+        <img class="d-img d-photo" src="${esc(p.src)}" alt="${esc(p.alt)}" />
+        <h2 id="detail-title">${esc(p.caption)}</h2>
+        <p class="d-sub">WeOwn · 2019 – 2023</p>
+        ${nav(o.index, data.photos.length)}`;
     } else {
       const j = data.career[o.index];
       if (!j) return false;

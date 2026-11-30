@@ -286,6 +286,16 @@ export const languages = [
   { name: "English", level: "Professional working proficiency" },
 ];
 
+export type ShelfPhoto = { src: string; caption: string; alt: string };
+
+// Photos from the WeOwn years, propped up on the shelf wall in the loft (public/images/shelf/)
+export const shelfPhotos: ShelfPhoto[] = [
+  { src: "weown.webp", caption: "The team at the long desk", alt: "Selfie of six colleagues around a long shared desk with laptops and desk lamps" },
+  { src: "weown3.webp", caption: "Four of us around one screen", alt: "Black-and-white photo of four developers gathered round a monitor, two seated and two standing" },
+  { src: "weown2.webp", caption: "Code on the tall screen", alt: "Selfie at a desk, with code on a vertical monitor and a laptop beside it" },
+  { src: "weown4.webp", caption: "Team meeting", alt: "Black-and-white photo of the team on laptops in a meeting, a colleague presenting on a wall screen" },
+];
+
 export type Memory = {
   year: string;
   title: string;

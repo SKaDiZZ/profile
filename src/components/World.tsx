@@ -12,6 +12,7 @@ import { HoverBox, type HoverTarget } from "./world/hover";
 import { IntroLines, RevealEffect } from "./world/reveal";
 import { WallClock } from "./world/clock";
 import { Tabletop } from "./world/tabletop";
+import { ShelfPhotos } from "./world/shelfphotos";
 import { Darts } from "./world/darts";
 import { Hoops } from "./world/hoops";
 import { GAME_RESULT, type GameVerdict } from "./world/minigame";
@@ -804,6 +805,7 @@ function WorldCanvas({ avatar, loft, frames, logos, labels }: WorldProps) {
         <LiveProps />
         <WallClock />
         <Tabletop />
+        <ShelfPhotos />
         <Darts />
         <Hoops />
       </Suspense>
